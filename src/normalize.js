@@ -108,10 +108,13 @@ export function registro(righe, filtri = {}) {
   const materie = String(materia ?? "").toLowerCase().split(/\s+/).filter(Boolean);
   const parole = String(testo ?? "").toLowerCase().split(/\s+/).filter(Boolean);
 
+  const oggiIso = oggi();
   let out = (righe ?? []).map((r) => {
     const compiti = compitiDi(r);
     return {
       data: data(r.datGiorno),
+      // lezione gia' registrata ma con data futura: il docente l'ha inserita in anticipo
+      futuro: data(r.datGiorno) > oggiIso,
       ora: r.ora ? Number(r.ora) : null,
       materia: r.materia ?? "",
       docente: r.docente ? String(r.docente).trim() : "",
@@ -136,7 +139,14 @@ export function registro(righe, filtri = {}) {
       return parole.every((p) => testoRiga.includes(p));
     });
   }
-  out.sort((a, b) => b.data.localeCompare(a.data) || (b.ora ?? 0) - (a.ora ?? 0));
+  // prima quelle reali (dalla piu' recente), poi quelle registrate in anticipo (dalla piu' vicina):
+  // cosi' "le ultime lezioni" restituisce sempre una lezione gia' avvenuta.
+  out.sort((a, b) => {
+    if (a.futuro !== b.futuro) return a.futuro ? 1 : -1;
+    return a.futuro
+      ? a.data.localeCompare(b.data)
+      : b.data.localeCompare(a.data) || (b.ora ?? 0) - (a.ora ?? 0);
+  });
   return { totale: out.length, voci: out.slice(0, Math.max(1, limit)) };
 }
 

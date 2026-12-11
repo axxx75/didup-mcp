@@ -99,7 +99,10 @@ server.registerTool(
     description:
       "Righe del registro di classe con l'attività svolta a lezione e i compiti assegnati. " +
       "tipo=attivita per il programma svolto, tipo=compiti per i compiti, tipo=tutti per entrambi. " +
-      "Filtri combinabili: materia, testo libero (tutte le parole devono comparire), intervallo date.",
+      "Filtri combinabili: materia, testo libero (tutte le parole devono comparire), intervallo date. " +
+      "Le voci sono ordinate dalla più recente: per 'le ultime lezioni' o 'gli ultimi compiti' basta " +
+      "leggere le prime righe. In coda, con futuro=true, ci sono le lezioni e i compiti che i docenti " +
+      "hanno già registrato per una data successiva a oggi.",
     inputSchema: {
       tipo: z.enum(["tutti", "attivita", "compiti"]).optional().describe("Cosa restituire (default tutti)"),
       materia: z.string().optional().describe("Parte del nome della materia, es. 'matematica'"),

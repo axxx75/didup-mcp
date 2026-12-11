@@ -32,6 +32,13 @@ test("registro: compiti come lista di oggetti o stringhe, filtri e ordinamento",
   const tutti = n.registro(righe, {});
   assert.equal(tutti.totale, 3, "le righe senza attività né compiti non contano");
   assert.equal(tutti.voci[0].data, "2026-12-11", "ordina dalla più recente");
+  assert.equal(tutti.voci.every((v) => v.futuro === false || v.futuro === true), true);
+  const conFuturo = n.registro(
+    [{ ...righe[0], datGiorno: n.sposta(n.oggi(), 5), attivita: "Lezione programmata" }, { ...righe[0] }],
+    {},
+  );
+  assert.equal(conFuturo.voci[0].futuro, false, "le voci future vanno in coda, non in testa");
+  assert.equal(conFuturo.voci.at(-1).futuro, true);
 
   const compiti = n.registro(righe, { tipo: "compiti" });
   assert.equal(compiti.totale, 2);

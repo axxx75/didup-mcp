@@ -104,13 +104,30 @@ senza rete:
 ```bash
 node --env-file=.env src/snapshot.js                        # -> data/argo.json
 node --env-file=.env src/snapshot.js --out ~/hud/argo.json  # percorso a piacere
-node --env-file=.env src/snapshot.js --giorni 30 --orario   # più storico + orario 7 giorni
+node --env-file=.env src/snapshot.js --giorni 30 --no-orario
+node --env-file=.env src/snapshot.js --quiet                # solo il percorso del file, per gli script
 ```
 
-Contenuto: profilo, compiti e attività degli ultimi `--giorni` giorni (default 14), promemoria
-futuri, voti con medie, assenze, note, ultime circolari e — con `--orario` — l'orario dei
-prossimi 7 giorni. Costa ~3 secondi e una decina di chiamate; il file esce con permessi `600`
-perché contiene dati personali.
+Contiene **tutte** le sezioni: `profilo`, `compiti` e `attivita` degli ultimi `--giorni` giorni
+(default 14), `promemoria` futuri, `voti` con medie, `scrutinio`, `assenze`, `note`, `docenti`,
+`bacheca`, `ricevimento`, `pagamenti`, `iniziative`, `corsiRecupero`, `mensa` e `orario` dei
+prossimi 7 giorni (escludibile con `--no-orario`). In testa c'è `conteggi` con il numero di voci
+per sezione, comodo per un indicatore.
+
+Costa ~4 secondi e una quindicina di chiamate. Ogni sezione è indipendente: se una non risponde
+la cache resta valida e l'errore finisce su stderr. Il file viene scritto in modo atomico
+(temporaneo + rename) e protetto da un lock, quindi può essere lanciato da un cron, da un
+pulsante o da due processi insieme senza corrompere nulla. Permessi `600`: contiene dati
+personali.
+
+Lettura da altri programmi, senza chiamare il portale:
+
+```bash
+jq -r '.compiti[:3][] | "\(.data) \(.materia) — \(.compiti|join(" · "))"' data/argo.json
+jq -r '.promemoria[] | "\(.data) \(.testo|gsub("\n";" "))"' data/argo.json
+jq -r '.orario | to_entries | map(select(.value|length>0)) | sort_by(.key) | .[0] |
+       "\(.key): " + ([.value[] | "\(.ora)^ \(.materia)"]|join(" · "))' data/argo.json
+```
 
 ## Configurazione nei client MCP
 

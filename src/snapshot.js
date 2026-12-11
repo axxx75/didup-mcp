@@ -1,16 +1,17 @@
 #!/usr/bin/env node
 /**
- * Snapshot: una sola esecuzione, un solo login, un file JSON con tutto quello che
- * serve a un assistente locale (un assistente locale, una HUD, un cron notturno).
+ * Cache locale: TUTTE le sezioni del portale in un file JSON, con un solo login.
  *
- *   node --env-file=.env src/snapshot.js                        -> ./data/argo.json
+ *   node --env-file=.env src/snapshot.js                     -> data/argo.json
  *   node --env-file=.env src/snapshot.js --out ~/hud/argo.json
- *   node --env-file=.env src/snapshot.js --giorni 30 --orario
+ *   node --env-file=.env src/snapshot.js --giorni 30 --no-orario
+ *   node --env-file=.env src/snapshot.js --quiet             -> nessun output se va bene
  *
- * Il file è pensato per essere letto senza chiamare il portale: la dashboard del
- * portale viene interrogata una volta sola, non una volta per tool.
+ * Pensato per essere lanciato da un cron o da un pulsante di refresh:
+ * scrive in modo atomico (file temporaneo + rename) e prende un lock per non
+ * sovrapporsi a un'altra esecuzione. Exit 0 = cache aggiornata, 1 = errore.
  */
-import { writeFile, mkdir } from "node:fs/promises";
+import { mkdir, open, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 import { createClient } from "./argo.js";
@@ -25,7 +26,30 @@ const flag = (nome) => argv.includes(`--${nome}`);
 
 const out = resolve(opt("out", "data/argo.json"));
 const giorni = Number(opt("giorni", 14));
-const conOrario = flag("orario");
+const conOrario = !flag("no-orario");
+const quieto = flag("quiet");
+const lockPath = `${out}.lock`;
+
+const log = (...args) => {
+  if (!quieto) console.error(...args);
+};
+
+/** Un solo processo alla volta sulla stessa cache. */
+async function prendiLock() {
+  await mkdir(dirname(out), { recursive: true });
+  try {
+    const fh = await open(lockPath, "wx");
+    await fh.writeFile(String(process.pid));
+    await fh.close();
+    return true;
+  } catch (e) {
+    if (e.code === "EEXIST") return false;
+    throw e;
+  }
+}
+async function lasciaLock() {
+  await unlink(lockPath).catch(() => {});
+}
 
 const credenziali = {
   codiceScuola: process.env.CODICE_SCUOLA?.trim(),
@@ -33,68 +57,115 @@ const credenziali = {
   password: process.env.PASSWORD,
 };
 if (!credenziali.codiceScuola || !credenziali.username || !credenziali.password) {
-  console.error("Servono CODICE_SCUOLA, USERNAME e PASSWORD dell'alunno (vedi .env.example).");
+  log("Servono CODICE_SCUOLA, USERNAME e PASSWORD dell'alunno (vedi .env.example).");
   process.exit(1);
 }
 
-const t0 = performance.now();
-const argo = createClient(credenziali);
-const profilo = norm.profilo(await argo.profilo());
-const dati = await argo.dashboard();
-
-const oggi = norm.oggi();
-const dal = norm.sposta(oggi, -giorni);
-
-const registro = norm.registro(dati.registro, { dataDa: dal, limit: 500 });
-const compiti = registro.voci.filter((v) => v.compiti);
-const attivita = registro.voci.filter((v) => v.attivita);
-
-const snapshot = {
-  generato: new Date().toISOString(),
-  fonte: "Argo didUP",
-  profilo,
-  finestra: { dal, al: oggi, giorni },
-  compiti,
-  attivita,
-  promemoria: norm.promemoria(dati.promemoria, { limit: 100 }).voci,
-  voti: norm.voti(dati, { limit: 15 }),
-  assenze: norm.assenze(dati, { limit: 50 }),
-  note: norm.note(dati, { limit: 20 }).note,
-  bacheca: norm.bacheca(dati.bacheca, { limit: 10, viste: false }).circolari,
-};
-
-if (conOrario) {
-  // orario dei prossimi 7 giorni: una chiamata per giorno, il portale non ha un endpoint settimanale
-  snapshot.orario = {};
-  for (let i = 0; i < 7; i++) {
-    const giorno = norm.sposta(oggi, i);
-    try {
-      const json = await argo.call("/famiglia/orario-giorno", { datGiorno: giorno });
-      const giornoOrario = norm.orario(giorno, json.data);
-      if (giornoOrario.ore.length) snapshot.orario[giorno] = giornoOrario.ore;
-    } catch (e) {
-      console.error(`orario ${giorno}: ${e.message}`);
-    }
-  }
+if (!(await prendiLock())) {
+  // un'altra esecuzione è in corso: la cache attuale è valida, non aspettiamo
+  log(`Cache già in aggiornamento (lock ${lockPath}).`);
+  if (quieto) console.log(out);
+  process.exit(0);
 }
 
-await mkdir(dirname(out), { recursive: true });
-await writeFile(out, JSON.stringify(snapshot, null, 1), { mode: 0o600 });
+const t0 = performance.now();
+let cache;
+try {
+  const argo = createClient(credenziali);
+  const oggi = norm.oggi();
+  const dal = norm.sposta(oggi, -giorni);
 
-const ms = Math.round(performance.now() - t0);
-console.log(
-  JSON.stringify(
-    {
-      file: out,
-      ms,
-      compiti: compiti.length,
-      attivita: attivita.length,
-      promemoria: snapshot.promemoria.length,
-      voti: snapshot.voti.voti.length,
-      bacheca: snapshot.bacheca.length,
-      orario: snapshot.orario ? Object.keys(snapshot.orario).length : 0,
-    },
-    null,
-    1,
-  ),
-);
+  const profilo = norm.profilo(await argo.profilo());
+  const dati = await argo.dashboard();
+  const registro = norm.registro(dati.registro, { dataDa: dal, limit: 500 });
+
+  /** Ogni sezione è indipendente: se una non risponde, la cache resta valida. */
+  const sezione = async (nome, fn, predefinito) => {
+    try {
+      return await fn();
+    } catch (e) {
+      log(`${nome}: ${e.message}`);
+      return predefinito;
+    }
+  };
+
+  cache = {
+    generato: new Date().toISOString(),
+    fonte: "Argo didUP",
+    profilo,
+    finestra: { dal, al: oggi, giorni },
+    compiti: registro.voci.filter((v) => v.compiti),
+    attivita: registro.voci.filter((v) => v.attivita),
+    promemoria: norm.promemoria(dati.promemoria, { limit: 100 }).voci,
+    voti: norm.voti(dati, { limit: 30 }),
+    assenze: norm.assenze(dati, { limit: 100 }),
+    note: norm.note(dati, { limit: 30 }).note,
+    docenti: norm.docenti(dati).docenti,
+    bacheca: norm.bacheca(dati.bacheca, { limit: 15, viste: false }).circolari,
+    scrutinio: await sezione("scrutinio", async () =>
+      norm.scrutinio(await argo.call("/famiglia/votiscrutinio", {})), { periodi: [] }),
+    ricevimento: await sezione("ricevimento", async () =>
+      norm.ricevimento((await argo.call("/ricevimento/load", {})).data, { limit: 40 }),
+      { disponibilita: [], prenotazioni: [] }),
+    pagamenti: await sezione("pagamenti", async () => {
+      const pkScheda = profilo.pkScheda;
+      if (!pkScheda) throw new Error("scheda alunno assente");
+      return norm.pagamenti(await argo.call("/pagamenti/listatassealunni", { pkScheda }));
+    }, { voci: [] }),
+    iniziative: await sezione("iniziative", async () =>
+      norm.iniziative(await argo.call("/attivita/lista", {})), { iniziative: [] }),
+    corsiRecupero: await sezione("corsi_recupero", async () =>
+      norm.corsiRecupero(await argo.call("/famiglia/corsirecupero", {})), { corsi: [] }),
+    mensa: await sezione("mensa", async () => {
+      try {
+        return norm.mensa(await argo.call("/famiglia/mensa", {}));
+      } catch (e) {
+        return { attiva: false, messaggio: e.message, giorni: [] };
+      }
+    }, { attiva: false, giorni: [] }),
+  };
+
+  if (conOrario) {
+    // l'orario non ha un endpoint settimanale: una chiamata per giorno
+    cache.orario = {};
+    for (let i = 0; i < 7; i++) {
+      const giorno = norm.sposta(oggi, i);
+      try {
+        const json = await argo.call("/famiglia/orario-giorno", { datGiorno: giorno });
+        const slot = norm.orario(giorno, json.data);
+        if (slot.ore.length) cache.orario[giorno] = slot.ore;
+      } catch (e) {
+        log(`orario ${giorno}: ${e.message}`);
+      }
+    }
+  }
+
+  cache.ms = Math.round(performance.now() - t0);
+  cache.conteggi = {
+    compiti: cache.compiti.length,
+    attivita: cache.attivita.length,
+    promemoria: cache.promemoria.length,
+    voti: cache.voti.voti.length,
+    note: cache.note.length,
+    docenti: cache.docenti.length,
+    bacheca: cache.bacheca.length,
+    orario: Object.keys(cache.orario ?? {}).length,
+  };
+
+  // scrittura atomica: chi legge non vede mai un file a metà
+  const tmp = `${out}.${process.pid}.tmp`;
+  await writeFile(tmp, JSON.stringify(cache, null, 1), { mode: 0o600 });
+  await rename(tmp, out);
+} catch (e) {
+  log(`Errore: ${e.message}`);
+  await lasciaLock();
+  process.exit(1);
+}
+
+await lasciaLock();
+
+if (quieto) {
+  console.log(out);
+} else {
+  console.log(JSON.stringify({ file: out, generato: cache.generato, ms: cache.ms, ...cache.conteggi }, null, 1));
+}

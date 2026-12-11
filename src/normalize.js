@@ -68,6 +68,8 @@ export function profilo(p) {
     sede: testo(p?.scheda?.sede),
     classe: testo(p?.scheda?.classe),
     corso: testo(p?.scheda?.corso),
+    // pk tecnica della scheda: serve a pagamenti e allegati
+    pkScheda: p?.scheda?.pk ?? null,
     anno: p?.annoCorrente?.anno ?? p?.anno?.anno ?? null,
     inizioAnno: data(p?.annoCorrente?.dataInizio),
     fineAnno: data(p?.annoCorrente?.dataFine),

@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 /**
  * didup-mcp — server MCP per il registro elettronico Argo didUP.
- * Area Studenti e Famiglie (accesso con credenziali studente o genitore).
- * Solo lettura. Trasporto: stdio.
+ * Area Studenti e Famiglie, accesso con le credenziali dell'ALUNNO: e' l'unica utenza
+ * che non richiede SPID/CIE, quindi l'unica che un server puo' usare senza un umano
+ * che approvi un secondo fattore. Solo lettura. Trasporto: stdio.
  */
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -18,8 +19,9 @@ const env = {
 };
 if (!env.codiceScuola || !env.username || !env.password) {
   console.error(
-    "didup-mcp: mancano CODICE_SCUOLA, USERNAME e PASSWORD.\n" +
-      "Configurali nell'ambiente o nel blocco env del client MCP.",
+    "didup-mcp: mancano CODICE_SCUOLA, USERNAME e PASSWORD dell'alunno.\n" +
+      "Configurali nell'ambiente o nel blocco env del client MCP.\n" +
+      "Servono credenziali studente (senza SPID/CIE): quelle con identita' digitale non sono automatizzabili.",
   );
   process.exit(1);
 }

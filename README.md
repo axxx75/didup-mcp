@@ -5,17 +5,37 @@ Server [MCP](https://modelcontextprotocol.io) per il registro elettronico **Argo
 o un agente vocale — di leggere attività svolte, compiti, promemoria, voti, assenze, note,
 bacheca, orario, docenti, colloqui e pagamenti.
 
+- **Credenziali dell'alunno.** Il server è pensato per l'accesso con l'utenza **studente**
+  (codice scuola + nome utente + password): è l'unica che si autentica senza **SPID/CIE**,
+  quindi l'unica automatizzabile senza interazione umana. L'accesso con CIE/SPID **non** è
+  supportato e non lo sarà: richiede un token su un secondo fattore che nessuno script può fornire.
 - **Solo lettura**: nessuna scrittura (niente giustificazioni, adesioni o prenotazioni).
 - **Nessun browser**: login OIDC + PKCE fatto in HTTP puro, ~1 s, zero dipendenze native.
 - **Una dipendenza di rete sola** quando serve: la dashboard del portale viene letta una volta
   e riusata per 2 minuti, quindi la maggior parte dei tool risponde in pochi millisecondi.
-- Funziona con credenziali **studente** o **genitore** (codice scuola, utente, password).
-  Accesso con SPID/CIE **non** supportato.
 
 ## Requisiti
 
 - Node.js 20 o superiore (usa `fetch` nativo, nessun browser da installare).
-- Credenziali del portale didUP: codice scuola (formato `SS12345`), nome utente, password.
+- Credenziali **dell'alunno** del portale didUP: codice scuola (formato `SS12345`),
+  nome utente, password.
+
+## Perché le credenziali dell'alunno
+
+didUP permette due strade di accesso all'area *Studenti e Famiglie*:
+
+| Utenza | Come si autentica | Automatizzabile |
+|---|---|---|
+| **Alunno** | codice scuola + nome utente + password | **sì** |
+| Genitore | codice scuola + nome utente + password, oppure **SPID/CIE** | solo se la scuola lascia attive le credenziali semplici |
+
+SPID e CIE richiedono un secondo fattore (app su telefono, carta e PIN): un server MCP non può
+completarli, e non ha senso aggirarli. Con l'utenza **studente** il flusso è un form con tre
+campi, quindi si può ricostruire in HTTP puro — è quello che fa `src/argo.js`.
+
+Se usi un'utenza genitore senza SPID/CIE il server funziona ugualmente (l'API è la stessa);
+se la scuola impone l'identità digitale ai genitori, l'unica utenza utilizzabile resta quella
+dell'alunno.
 
 ## Installazione
 
@@ -30,8 +50,8 @@ Configurazione tramite variabili d'ambiente:
 | Variabile | Obbligatoria | Descrizione |
 |---|---|---|
 | `CODICE_SCUOLA` | sì | Codice ministeriale della scuola, es. `SS12345` |
-| `USERNAME` | sì | Nome utente del portale |
-| `PASSWORD` | sì | Password del portale |
+| `USERNAME` | sì | Nome utente **dell'alunno** |
+| `PASSWORD` | sì | Password **dell'alunno** |
 
 Verifica veloce da terminale (chiama i tool reali e stampa i risultati):
 
@@ -52,13 +72,15 @@ node test/smoke.js registro voti      # solo alcuni tool
       "args": ["/percorso/assoluto/didup-mcp/src/index.js"],
       "env": {
         "CODICE_SCUOLA": "SS12345",
-        "USERNAME": "nome.utente",
+        "USERNAME": "nome.utente.alunno",
         "PASSWORD": "password"
       }
     }
   }
 }
 ```
+
+Le credenziali sono quelle dell'alunno: nessun token CIE da rinnovare, nessuna app da approvare.
 
 **VS Code / Cursor** (`.vscode/mcp.json` o `mcp.json`):
 
@@ -71,7 +93,7 @@ node test/smoke.js registro voti      # solo alcuni tool
       "args": ["/percorso/assoluto/didup-mcp/src/index.js"],
       "env": {
         "CODICE_SCUOLA": "SS12345",
-        "USERNAME": "nome.utente",
+        "USERNAME": "nome.utente.alunno",
         "PASSWORD": "password"
       }
     }
@@ -128,7 +150,7 @@ Esempio di risposta di `registro`:
 ## Come funziona
 
 ```
-authorize (PKCE)  ->  form SSO (codice scuola/utente/password)  ->  consent
+authorize (PKCE)  ->  form SSO (codice scuola/utente/password dell'alunno)  ->  consent
       ->  code  ->  POST /oauth2/token  ->  access token OIDC
       ->  POST /famiglia/api/login      ->  x-auth-token + codice ministeriale
       ->  POST /famiglia/api/...        ->  JSON
@@ -169,6 +191,8 @@ test/             test unitari e smoke test
 
 ## Note e limiti
 
+- **Serve un'utenza studente.** Con credenziali che passano da CIE/SPID il login non è
+  automatizzabile: il server si ferma al form, perché non può completare il secondo fattore.
 - **Solo lettura.** Il portale espone anche scritture (giustificare un'assenza, aderire a
   un'iniziativa, prenotare un colloquio): non sono implementate di proposito.
 - L'automazione dell'accesso a un registro elettronico può essere in contrasto con i termini

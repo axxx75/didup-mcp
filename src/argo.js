@@ -1,6 +1,11 @@
 /**
  * Client per il portale Argo didUP (area Studenti e Famiglie).
  *
+ * Credenziali: quelle dell'ALUNNO (codice scuola + utente + password). E' l'unica
+ * utenza che si autentica senza SPID/CIE, quindi l'unica automatizzabile: nessun
+ * secondo fattore, nessuna approvazione da app. Con un'utenza che impone CIE/SPID
+ * il flusso si fermerebbe al form di login.
+ *
  * Login in puro HTTP: OIDC authorization code + PKCE (generata qui), form SSO
  * con codice scuola / utente / password, exchange del code e chiamata a
  * /famiglia/api/login che restituisce x-auth-token e codice ministeriale.
@@ -29,7 +34,11 @@ export class ArgoError extends Error {
   }
 }
 
-/** Login completo. Ritorna la sessione pronta per le chiamate API. */
+/**
+ * Login completo con le credenziali dell'alunno. Ritorna la sessione pronta per le API.
+ * Il form SSO a tre campi (codice scuola, utente, password) e' il motivo per cui questo
+ * server esiste: gli accessi con CIE/SPID non sono riproducibili da uno script.
+ */
 export async function login(credentials) {
   const { codiceScuola, username, password } = credentials;
   if (!codiceScuola || !username || !password) {

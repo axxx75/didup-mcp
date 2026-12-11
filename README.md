@@ -53,12 +53,47 @@ Configurazione tramite variabili d'ambiente:
 | `USERNAME` | sì | Nome utente **dell'alunno** |
 | `PASSWORD` | sì | Password **dell'alunno** |
 
-Verifica veloce da terminale (chiama i tool reali e stampa i risultati):
+## Prova
+
+Le credenziali si possono tenere in un `.env` nella radice del repo (è in `.gitignore`,
+permessi `600`) e passare col flag nativo di Node, senza altre dipendenze:
 
 ```bash
-CODICE_SCUOLA=... USERNAME=... PASSWORD=... node test/smoke.js
-node test/smoke.js registro voti      # solo alcuni tool
+cd didup-mcp
+printf 'CODICE_SCUOLA=SS12345\nUSERNAME=nome.utente\nPASSWORD=password\n' > .env
+chmod 600 .env
 ```
+
+**1. Da terminale, tutti i tool** (stampa un estratto di ogni risposta):
+
+```bash
+node --env-file=.env test/smoke.js
+```
+
+**2. Un tool alla volta, con argomenti** (si comporta come una piccola CLI, output completo):
+
+```bash
+node --env-file=.env test/smoke.js profilo
+node --env-file=.env test/smoke.js registro
+node --env-file=.env test/smoke.js registro tipo=compiti materia=inglese limit=3
+node --env-file=.env test/smoke.js orario giorno=domani
+node --env-file=.env test/smoke.js bacheca cerca=sciopero
+node --env-file=.env test/smoke.js voti materia=matematica
+```
+
+Gli argomenti sono `chiave=valore`, gli stessi dello schema del tool: numeri e booleani
+(`true`/`false`) vengono convertiti da soli.
+
+**3. Con l'interfaccia web ufficiale MCP Inspector**, per cliccare i tool e vedere
+schemi e risposte:
+
+```bash
+npx @modelcontextprotocol/inspector node --env-file=.env src/index.js
+```
+
+Apre una pagina locale: premi *Connect*, poi *List Tools* e lancia quello che ti serve.
+**4. Nel tuo client AI** (Claude Desktop, VS Code, Cursor): usa il blocco JSON della
+sezione successiva, con `args` che puntano al percorso assoluto di `src/index.js`.
 
 ## Configurazione nei client MCP
 

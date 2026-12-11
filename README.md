@@ -95,6 +95,23 @@ Apre una pagina locale: premi *Connect*, poi *List Tools* e lancia quello che ti
 **4. Nel tuo client AI** (Claude Desktop, VS Code, Cursor): usa il blocco JSON della
 sezione successiva, con `args` che puntano al percorso assoluto di `src/index.js`.
 
+## Snapshot per uso offline
+
+Se l'assistente non deve chiamare il portale a ogni domanda (un agente vocale, un HUD, un
+cron notturno), `src/snapshot.js` fa un solo login e scrive tutto in un file JSON leggibile
+senza rete:
+
+```bash
+node --env-file=.env src/snapshot.js                        # -> data/argo.json
+node --env-file=.env src/snapshot.js --out ~/hud/argo.json  # percorso a piacere
+node --env-file=.env src/snapshot.js --giorni 30 --orario   # più storico + orario 7 giorni
+```
+
+Contenuto: profilo, compiti e attività degli ultimi `--giorni` giorni (default 14), promemoria
+futuri, voti con medie, assenze, note, ultime circolari e — con `--orario` — l'orario dei
+prossimi 7 giorni. Costa ~3 secondi e una decina di chiamate; il file esce con permessi `600`
+perché contiene dati personali.
+
 ## Configurazione nei client MCP
 
 **Claude Desktop** (`claude_desktop_config.json`):

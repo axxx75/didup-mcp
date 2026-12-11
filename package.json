@@ -1,0 +1,19 @@
+{
+  "name": "didup-mcp",
+  "version": "1.0.0",
+  "description": "MCP server per il registro elettronico Argo didUP (area Studenti e Famiglie): lettura di attività, compiti, promemoria, voti, assenze, note, bacheca, orario, docenti, colloqui e pagamenti.",
+  "type": "module",
+  "bin": { "didup-mcp": "src/index.js" },
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js",
+    "test": "node --test test/*.test.js"
+  },
+  "keywords": ["mcp", "argo", "didup", "registro-elettronico", "scuola", "model-context-protocol"],
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.28.0",
+    "zod": "^3.25.76"
+  }
+}

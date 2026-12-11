@@ -190,7 +190,7 @@ Esempio di risposta di `registro`:
       "data": "2026-12-18",
       "ora": 4,
       "materia": "LINGUA INGLESE",
-      "docente": "Prof.ssa Bianchi",
+      "docente": "C. NOME",
       "attivita": "Lettura p 30.",
       "compiti": ["Es 1 p 30."],
       "firmato": false

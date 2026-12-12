@@ -7,7 +7,7 @@
 <p align="center">
   Server <a href="https://modelcontextprotocol.io">MCP</a> per il registro elettronico
   <strong>Argo didUP</strong> — area Studenti e Famiglie.<br>
-  23 strumenti di sola lettura: compiti, attività svolte, promemoria, voti, assenze, note,
+  24 strumenti di sola lettura: compiti, attività svolte, promemoria, voti, assenze, note,
   orario, bacheca, circolari, colloqui, pagamenti e tutto il resto del portale.
 </p>
 
@@ -27,10 +27,10 @@ mi è piaciuta e ho pensato di riscriverlo in modo che il mio assistente potesse
 registro di famiglia. Questo server fa tre cose e nient'altro:
 
 1. **fa il login** sul portale come farebbe una persona (form con codice scuola, utente e
-   password), ricostruendo il flusso OIDC in HTTP puro — **senza browser**;
+   password), ricostruendo il flusso OIDC in HTTP puro **senza browser**;
 2. **interroga le API** del portale nuovo (`didattica.portaleargo.it/famiglia/api`) e
    normalizza le risposte in JSON compatto con date ISO;
-3. **espone 23 strumenti MCP** in sola lettura, uno per sezione del portale.
+3. **espone 24 strumenti MCP** in sola lettura, uno per sezione del portale.
 
 Nessun Chromium, nessun Puppeteer, nessun driver: solo `fetch` nativo e due dipendenze
 (la SDK MCP e `zod`). Il login costa ~1,5 s, la dashboard viene messa in cache per 2 minuti,

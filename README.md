@@ -21,9 +21,10 @@
 ---
 
 ## Perché esiste
-
-Un assistente AI può leggere il registro di famiglia solo se qualcuno glielo mette a
-disposizione in modo pulito. Questo server fa tre cose e nient'altro:
+Avevo bisogno di snellire il controllo del registro elettronico per integrarlo con un eventuale 
+assistente AI. Avevo trovato un progetto qui su github () ma non più funzionante e mantenuto, l'idea 
+mi è piaciuta e ho pensato di riscriverlo in modo che il mio assistente potesse leggere il 
+registro di famiglia. Questo server fa tre cose e nient'altro:
 
 1. **fa il login** sul portale come farebbe una persona (form con codice scuola, utente e
    password), ricostruendo il flusso OIDC in HTTP puro — **senza browser**;

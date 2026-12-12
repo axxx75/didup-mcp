@@ -301,9 +301,10 @@ un `registerTool` in `index.js`, una riga nella tabella degli endpoint qui sopra
 - Il portale non è pensato come API pubblica: se Argo cambia il flusso SSO o gli endpoint,
   questo server va aggiornato.
 - L'header `argo-client-version` dichiara la versione dell'app didUP. Il default (`4.3.1`) è
-  quello osservato al momento in cui il client è stato scritto: se il portale comincia a
-  rispondere con errori di versione, alzalo con `ARGO_CLIENT_VERSION` — non serve riscaricare
-  l'app, il valore è solo un'etichetta nella richiesta.
+  quella osservata quando il client è stato scritto. **Oggi il portale non valida il valore**
+  (verificato: `4.3.1`, `4.4.0` e perfino `9.9.9` si comportano allo stesso modo), quindi è
+  un'etichetta: `ARGO_CLIENT_VERSION` serve a essere pronti se un giorno inizierà a
+  controllarla, senza riscaricare l'app né toccare il codice.
 - `novita` riporta i flag del portale così come sono: `isModificato` risulta true anche senza
   novità reali, il segnale affidabile è `novitaDaVedere` (`mostraPallino`).
 - I dati letti sono dati personali (di un minore, se l'account è di uno studente): restano

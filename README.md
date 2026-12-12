@@ -75,6 +75,7 @@ chmod 600 .env
 | `CODICE_SCUOLA` | sì | Codice ministeriale della scuola, es. `SS12345` |
 | `USERNAME` | sì | Nome utente **dell'alunno** |
 | `PASSWORD` | sì | Password **dell'alunno** |
+| `ARGO_CLIENT_VERSION` | no | Versione dichiarata nell'header `argo-client-version` (default `4.3.1`). Alzala da qui se il portale inizia a rifiutare le chiamate, senza toccare il codice |
 
 ### Nei client MCP
 
@@ -126,6 +127,7 @@ anche `oggi`, `domani`, `ieri` o il nome del giorno (`lunedi`, `venerdi`).
 | `promemoria` | verifiche, interrogazioni, consegne inserite dai docenti | «quando ho la verifica di inglese?» |
 | `assenze` | assenze, ritardi, uscite con stato della giustificazione e riepilogo | «quante assenze ho?» |
 | `note` | note disciplinari e generiche, con autore e categoria | «ci sono note?» |
+| `novita` | controllo leggero: c'è qualcosa da vedere? la scheda è cambiata? la sessione va rifatta? | «c'è roba nuova sul registro?» |
 
 ### Valutazioni
 
@@ -252,6 +254,7 @@ mano: nessun browser, nessun driver.
 |---|---|
 | Profilo | `GET /profilo`, `POST /dettaglioprofilo` |
 | Registro, promemoria, voti, note, assenze, bacheca, docenti, documenti condivisi | `POST /dashboard/dashboard` (una chiamata, cache 2 min) |
+| Novità (pallino di aggiornamento) | `POST /dashboard/what` |
 | Pagella | `POST /famiglia/votiscrutinio` |
 | Orario | `POST /famiglia/orario-giorno` (una chiamata per giorno) |
 | Bacheca storica / bacheca alunno | `POST /famiglia/storicobacheca`, `/famiglia/storicobachecaalunno` |
@@ -297,6 +300,12 @@ un `registerTool` in `index.js`, una riga nella tabella degli endpoint qui sopra
   d'uso del gestore: usala sull'account di cui sei titolare e a tuo rischio.
 - Il portale non è pensato come API pubblica: se Argo cambia il flusso SSO o gli endpoint,
   questo server va aggiornato.
+- L'header `argo-client-version` dichiara la versione dell'app didUP. Il default (`4.3.1`) è
+  quello osservato al momento in cui il client è stato scritto: se il portale comincia a
+  rispondere con errori di versione, alzalo con `ARGO_CLIENT_VERSION` — non serve riscaricare
+  l'app, il valore è solo un'etichetta nella richiesta.
+- `novita` riporta i flag del portale così come sono: `isModificato` risulta true anche senza
+  novità reali, il segnale affidabile è `novitaDaVedere` (`mostraPallino`).
 - I dati letti sono dati personali (di un minore, se l'account è di uno studente): restano
   sulla macchina dove gira il server, ma finiscono nel contesto del modello AI che li chiede.
 

@@ -116,6 +116,8 @@ try {
       norm.iniziative(await argo.call("/attivita/lista", {})), { iniziative: [] }),
     corsiRecupero: await sezione("corsi_recupero", async () =>
       norm.corsiRecupero(await argo.call("/famiglia/corsirecupero", {})), { corsi: [] }),
+    novita: await sezione("novita", async () =>
+      norm.novita(await argo.call("/dashboard/what", {})), null),
     mensa: await sezione("mensa", async () => {
       try {
         return norm.mensa(await argo.call("/famiglia/mensa", {}));

@@ -174,3 +174,12 @@ test("bacheca alunno: stesso formato delle circolari", () => {
   });
   assert.equal(out.circolari[0].oggetto, "Colloquio");
 });
+
+test("novita: legge i flag del portale, anche con risposta vuota", () => {
+  const out = n.novita({
+    data: { dati: [{ mostraPallino: true, differenzaSchede: false, forceLogin: false, isModificato: true, alunno: { nominativo: "Rossi Mario" } }] },
+  });
+  assert.equal(out.novitaDaVedere, true);
+  assert.equal(out.studente, "Rossi Mario");
+  assert.deepEqual(n.novita({}).novitaDaVedere, false);
+});

@@ -77,6 +77,7 @@ const chiamate = nome
       ["corsi_recupero", {}],
       ["mensa", {}],
       ["scrutinio", {}],
+      ["novita", {}],
       ["curriculum", {}],
       ["giudizi", {}],
       ["comunicazioni_mim", {}],

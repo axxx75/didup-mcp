@@ -578,3 +578,20 @@ export function preautorizzazioni(json) {
     preautorizzazioni: voci,
   };
 }
+
+/**
+ * Novità (POST /dashboard/what): lo stato che il portale usa per il pallino di
+ * aggiornamento. Non prende una data e non calcola differenze: `isModificato`
+ * risulta true anche senza novità reali, il segnale buono è `mostraPallino`.
+ */
+export function novita(json) {
+  const d = json?.data?.dati?.[0] ?? {};
+  return {
+    novitaDaVedere: Boolean(d.mostraPallino),
+    schedaCambiata: Boolean(d.differenzaSchede),
+    profiloStorico: Boolean(d.profiloStorico),
+    serveNuovoLogin: Boolean(d.forceLogin),
+    modificato: Boolean(d.isModificato),
+    studente: d.alunno?.nominativo ?? null,
+  };
+}

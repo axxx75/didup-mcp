@@ -18,7 +18,12 @@ const CLIENT_ID = "8aef9dcb-e948-462a-a239-646a54a44ddb";
 const REDIRECT_URI = "https://www.portaleargo.it/famiglia/oidc-callback.html";
 const SSO_BASE = "https://www.portaleargo.it";
 const API_BASE = "https://didattica.portaleargo.it/famiglia/api";
-const CLIENT_VERSION = "4.3.1";
+/**
+ * Versione dichiarata nell'header `argo-client-version`. Il portale si aspetta quella
+ * dell'app didUP; se un giorno rifiuta le chiamate (401/403 o "aggiorna l'app"), basta
+ * alzarla da ambiente senza toccare il codice: ARGO_CLIENT_VERSION=4.4.0
+ */
+const CLIENT_VERSION = process.env.ARGO_CLIENT_VERSION?.trim() || "4.3.1";
 const UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36";
 

@@ -474,6 +474,19 @@ server.registerTool(
 );
 
 server.registerTool(
+  "novita",
+  {
+    title: "Ci sono novità?",
+    description:
+      "Controllo leggero (~200 ms, non scarica la dashboard): il portale dice se c'è qualcosa da " +
+      "vedere, se la scheda dello studente è cambiata e se la sessione va rifatta. " +
+      "Non prende una data e non elenca le novità: serve a decidere se vale la pena un refresh pieno.",
+    inputSchema: {},
+  },
+  () => run(async () => norm.novita(await argo.call("/dashboard/what", {}))),
+);
+
+server.registerTool(
   "curriculum",
   {
     title: "Curriculum dello studente",

@@ -501,3 +501,80 @@ export function corsiRecupero(json) {
   }));
   return { totale: corsi.length, corsi };
 }
+
+/** Curriculum dello studente (GET /famiglia/curriculum-alunno): anni, esito, credito. */
+export function curriculum(json) {
+  const voci = (json?.data?.curriculum ?? []).map((c) => ({
+    anno: c.anno ?? null,
+    classe: typeof c.classe === "string" ? c.classe.replace(/\s+/g, " ").trim() : null,
+    esito: c.esito ?? null,
+    credito: c.credito ?? null,
+    media: c.media ?? null,
+    ordineScuola: c.ordineScuola ?? null,
+    interruzione: Boolean(c.isInterruzioneFR),
+  }));
+  return { totale: voci.length, anni: voci };
+}
+
+/** Giudizi / riquadri (POST /famiglia/riquadri): quadro e giudizio sintetico. */
+export function giudizi(json) {
+  const voci = (json?.data ?? []).map((g) => ({
+    quadro: String(g.quadro ?? g.desQuadro ?? "").replace(/\s+/g, " ").trim() || null,
+    giudizio: String(g.giudizio ?? g.desGiudizio ?? "").replace(/\s+/g, " ").trim() || null,
+  }));
+  return { totale: voci.length, giudizi: voci };
+}
+
+/** Comunicazioni MIM (GET /famiglia-mim/modulo-comunicazioni). */
+export function comunicazioniMim(json) {
+  const modulo = json?.data?.moduloComunicazioni ?? {};
+  const voci = (modulo.comunicazioni ?? []).map((c) => ({
+    data: data(c.data ?? c.datComunicazione),
+    oggetto: String(c.oggetto ?? c.desOggetto ?? c.titolo ?? "").replace(/\s+/g, " ").trim() || null,
+    testo: c.testo ?? c.desTesto ?? null,
+    allegati: (c.allegati ?? []).length,
+  }));
+  return { totale: voci.length, comunicazioni: voci };
+}
+
+/** Bacheca dell'alunno (POST /famiglia/storicobachecaalunno): stesso formato delle circolari. */
+export function bachecaAlunno(json) {
+  return bacheca(json?.data?.bachecaAlunno ?? []);
+}
+
+/** File condivisi dalla scuola (dati.fileCondivisi della dashboard). */
+export function condivisione(dati) {
+  const blocco = dati?.fileCondivisi ?? {};
+  const mappa = (voci) =>
+    (voci ?? []).map((f) => ({
+      nome: f.nomeFile ?? f.desNomeFile ?? f.descrizione ?? null,
+      categoria: f.categoria ?? f.desCategoria ?? null,
+      data: data(f.data ?? f.datEvento),
+      mittente: f.mittente ?? f.autore ?? null,
+      pk: f.pk ?? null,
+      pkAllegato: f.pkAllegato ?? null,
+    }));
+  const file = mappa(blocco.listaFile);
+  return {
+    totale: file.length,
+    file,
+    scollegati: mappa(blocco.fileAlunniScollegati).length,
+  };
+}
+
+/** Preautorizzazioni (uscite autonome): restituisce il messaggio del portale se non attive. */
+export function preautorizzazioni(json) {
+  const voci = (json?.data ?? []).map((p) => ({
+    data: data(p.data ?? p.datEvento),
+    ora: p.ora ?? null,
+    motivo: p.motivo ?? p.desMotivo ?? null,
+    accompagnatore: p.accompagnatore ?? null,
+    stato: p.stato ?? p.desStato ?? null,
+  }));
+  return {
+    attive: json?.success !== false,
+    messaggio: json?.msg || null,
+    totale: voci.length,
+    preautorizzazioni: voci,
+  };
+}

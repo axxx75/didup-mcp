@@ -127,3 +127,50 @@ test("mensa e corsi: risposte vuote non fanno esplodere il normalizzatore", () =
   });
   assert.deepEqual(n.corsiRecupero({ data: { corsiRecupero: [], periodi: [] } }), { totale: 0, corsi: [] });
 });
+
+test("curriculum: anni con esito e credito", () => {
+  const out = n.curriculum({
+    data: { curriculum: [{ anno: 2026, classe: "1A  INDIRIZZO", esito: null, credito: 0, media: "0.00" }] },
+  });
+  assert.equal(out.totale, 1);
+  assert.equal(out.anni[0].classe, "1A INDIRIZZO", "spazi multipli compattati");
+});
+
+test("giudizi: quadro e giudizio, anche vuoto", () => {
+  assert.deepEqual(n.giudizi({ data: [] }), { totale: 0, giudizi: [] });
+  const out = n.giudizi({ data: [{ quadro: "COMPETENZE", giudizio: "Buono" }] });
+  assert.deepEqual(out.giudizi[0], { quadro: "COMPETENZE", giudizio: "Buono" });
+});
+
+test("comunicazioni MIM: struttura annidata, anche vuota", () => {
+  assert.equal(n.comunicazioniMim({ data: { moduloComunicazioni: { comunicazioni: [] } } }).totale, 0);
+  const out = n.comunicazioniMim({
+    data: { moduloComunicazioni: { comunicazioni: [{ data: "2026-12-01", oggetto: "Prova", allegati: [{}] }] } },
+  });
+  assert.equal(out.comunicazioni[0].oggetto, "Prova");
+  assert.equal(out.comunicazioni[0].allegati, 1);
+});
+
+test("condivisione: file condivisi e scollegati", () => {
+  const out = n.condivisione({
+    fileCondivisi: {
+      listaFile: [{ nomeFile: "Modulo.pdf", data: "2026-12-01", mittente: "Segreteria", pk: "A" }],
+      fileAlunniScollegati: [{}],
+    },
+  });
+  assert.equal(out.totale, 1);
+  assert.equal(out.file[0].nome, "Modulo.pdf");
+  assert.equal(out.scollegati, 1);
+});
+
+test("preautorizzazioni: servizio non attivo dichiarato", () => {
+  assert.equal(n.preautorizzazioni({ success: false, msg: "non attivo" }).attive, false);
+  assert.equal(n.preautorizzazioni({ success: false, msg: "non attivo" }).messaggio, "non attivo");
+});
+
+test("bacheca alunno: stesso formato delle circolari", () => {
+  const out = n.bachecaAlunno({
+    data: { bachecaAlunno: [{ data: "2026-12-10", messaggio: "Colloquio", listaAllegati: [] }] },
+  });
+  assert.equal(out.circolari[0].oggetto, "Colloquio");
+});

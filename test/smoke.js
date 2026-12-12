@@ -62,6 +62,7 @@ const chiamate = nome
   : [
       ["profilo", {}],
       ["registro", { tipo: "compiti", limit: 3 }],
+      ["diario", { giorno: "oggi" }],
       ["registro", { tipo: "attivita", materia: "matematica", limit: 2 }],
       ["promemoria", {}],
       ["voti", { limit: 3 }],
@@ -76,6 +77,12 @@ const chiamate = nome
       ["corsi_recupero", {}],
       ["mensa", {}],
       ["scrutinio", {}],
+      ["curriculum", {}],
+      ["giudizi", {}],
+      ["comunicazioni_mim", {}],
+      ["bacheca_alunno", { limit: 2 }],
+      ["condivisione", {}],
+      ["preautorizzazioni", {}],
     ];
 
 let ko = 0;

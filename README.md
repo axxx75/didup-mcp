@@ -1,41 +1,58 @@
-# didup-mcp
+<p align="center">
+  <img src="assets/diduplogo.png" alt="didUP" width="220">
+</p>
 
-Server [MCP](https://modelcontextprotocol.io) per il registro elettronico **Argo didUP**
-(area *Studenti e Famiglie*). Permette a un assistente AI — Claude Desktop, VS Code, Cursor,
-o un agente vocale — di leggere attività svolte, compiti, promemoria, voti, assenze, note,
-bacheca, orario, docenti, colloqui e pagamenti.
+<h1 align="center">didup-mcp</h1>
 
-- **Credenziali dell'alunno.** Il server è pensato per l'accesso con l'utenza **studente**
-  (codice scuola + nome utente + password): è l'unica che si autentica senza **SPID/CIE**,
-  quindi l'unica automatizzabile senza interazione umana. L'accesso con CIE/SPID **non** è
-  supportato e non lo sarà: richiede un token su un secondo fattore che nessuno script può fornire.
-- **Solo lettura**: nessuna scrittura (niente giustificazioni, adesioni o prenotazioni).
-- **Nessun browser**: login OIDC + PKCE fatto in HTTP puro, ~1 s, zero dipendenze native.
-- **Una dipendenza di rete sola** quando serve: la dashboard del portale viene letta una volta
-  e riusata per 2 minuti, quindi la maggior parte dei tool risponde in pochi millisecondi.
+<p align="center">
+  Server <a href="https://modelcontextprotocol.io">MCP</a> per il registro elettronico
+  <strong>Argo didUP</strong> — area Studenti e Famiglie.<br>
+  23 strumenti di sola lettura: compiti, attività svolte, promemoria, voti, assenze, note,
+  orario, bacheca, circolari, colloqui, pagamenti e tutto il resto del portale.
+</p>
 
-## Requisiti
+<p align="center">
+  <img alt="Node 20+" src="https://img.shields.io/badge/node-%E2%89%A520-3c873a">
+  <img alt="licenza MIT" src="https://img.shields.io/badge/licenza-MIT-blue">
+  <img alt="dipendenze" src="https://img.shields.io/badge/dipendenze-2-lightgrey">
+  <img alt="solo lettura" src="https://img.shields.io/badge/sola%20lettura-sì-brightgreen">
+</p>
 
-- Node.js 20 o superiore (usa `fetch` nativo, nessun browser da installare).
-- Credenziali **dell'alunno** del portale didUP: codice scuola (formato `SS12345`),
-  nome utente, password.
+---
 
-## Perché le credenziali dell'alunno
+## Perché esiste
 
-didUP permette due strade di accesso all'area *Studenti e Famiglie*:
+Un assistente AI può leggere il registro di famiglia solo se qualcuno glielo mette a
+disposizione in modo pulito. Questo server fa tre cose e nient'altro:
+
+1. **fa il login** sul portale come farebbe una persona (form con codice scuola, utente e
+   password), ricostruendo il flusso OIDC in HTTP puro — **senza browser**;
+2. **interroga le API** del portale nuovo (`didattica.portaleargo.it/famiglia/api`) e
+   normalizza le risposte in JSON compatto con date ISO;
+3. **espone 23 strumenti MCP** in sola lettura, uno per sezione del portale.
+
+Nessun Chromium, nessun Puppeteer, nessun driver: solo `fetch` nativo e due dipendenze
+(la SDK MCP e `zod`). Il login costa ~1,5 s, la dashboard viene messa in cache per 2 minuti,
+quindi la maggior parte degli strumenti risponde in pochi millisecondi.
+
+## Credenziali: serve un'utenza studente
+
+Il server usa le credenziali dell'**alunno** (codice scuola + nome utente + password).
+Non è una preferenza, è una necessità: è l'unica utenza che si autentica senza **SPID/CIE**.
 
 | Utenza | Come si autentica | Automatizzabile |
 |---|---|---|
 | **Alunno** | codice scuola + nome utente + password | **sì** |
-| Genitore | codice scuola + nome utente + password, oppure **SPID/CIE** | solo se la scuola lascia attive le credenziali semplici |
+| Genitore | codice scuola + utente + password, oppure SPID/CIE | solo se la scuola lascia attive le credenziali semplici |
 
-SPID e CIE richiedono un secondo fattore (app su telefono, carta e PIN): un server MCP non può
-completarli, e non ha senso aggirarli. Con l'utenza **studente** il flusso è un form con tre
-campi, quindi si può ricostruire in HTTP puro — è quello che fa `src/argo.js`.
+SPID e CIE richiedono un secondo fattore (app su telefono, carta e PIN): nessun server può
+completarlo, e non ha senso aggirarlo. Con un'utenza genitore senza identità digitale il
+server funziona ugualmente, perché l'API è la stessa.
 
-Se usi un'utenza genitore senza SPID/CIE il server funziona ugualmente (l'API è la stessa);
-se la scuola impone l'identità digitale ai genitori, l'unica utenza utilizzabile resta quella
-dell'alunno.
+## Requisiti
+
+- Node.js 20 o superiore (`fetch` nativo; nessun browser da installare)
+- Credenziali **dell'alunno**: codice scuola (`SS12345`), nome utente, password
 
 ## Installazione
 
@@ -45,7 +62,12 @@ cd didup-mcp
 npm install
 ```
 
-Configurazione tramite variabili d'ambiente:
+Credenziali in un `.env` (già in `.gitignore`, permessi `600`):
+
+```bash
+printf 'CODICE_SCUOLA=SS12345\nUSERNAME=nome.utente\nPASSWORD=password\n' > .env
+chmod 600 .env
+```
 
 | Variabile | Obbligatoria | Descrizione |
 |---|---|---|
@@ -53,83 +75,7 @@ Configurazione tramite variabili d'ambiente:
 | `USERNAME` | sì | Nome utente **dell'alunno** |
 | `PASSWORD` | sì | Password **dell'alunno** |
 
-## Prova
-
-Le credenziali si possono tenere in un `.env` nella radice del repo (è in `.gitignore`,
-permessi `600`) e passare col flag nativo di Node, senza altre dipendenze:
-
-```bash
-cd didup-mcp
-printf 'CODICE_SCUOLA=SS12345\nUSERNAME=nome.utente\nPASSWORD=password\n' > .env
-chmod 600 .env
-```
-
-**1. Da terminale, tutti i tool** (stampa un estratto di ogni risposta):
-
-```bash
-node --env-file=.env test/smoke.js
-```
-
-**2. Un tool alla volta, con argomenti** (si comporta come una piccola CLI, output completo):
-
-```bash
-node --env-file=.env test/smoke.js profilo
-node --env-file=.env test/smoke.js registro
-node --env-file=.env test/smoke.js registro tipo=compiti materia=inglese limit=3
-node --env-file=.env test/smoke.js orario giorno=domani
-node --env-file=.env test/smoke.js bacheca cerca=sciopero
-node --env-file=.env test/smoke.js voti materia=matematica
-```
-
-Gli argomenti sono `chiave=valore`, gli stessi dello schema del tool: numeri e booleani
-(`true`/`false`) vengono convertiti da soli.
-
-**3. Con l'interfaccia web ufficiale MCP Inspector**, per cliccare i tool e vedere
-schemi e risposte:
-
-```bash
-npx @modelcontextprotocol/inspector node --env-file=.env src/index.js
-```
-
-Apre una pagina locale: premi *Connect*, poi *List Tools* e lancia quello che ti serve.
-**4. Nel tuo client AI** (Claude Desktop, VS Code, Cursor): usa il blocco JSON della
-sezione successiva, con `args` che puntano al percorso assoluto di `src/index.js`.
-
-## Snapshot per uso offline
-
-Se l'assistente non deve chiamare il portale a ogni domanda (un agente vocale, un HUD, un
-cron notturno), `src/snapshot.js` fa un solo login e scrive tutto in un file JSON leggibile
-senza rete:
-
-```bash
-node --env-file=.env src/snapshot.js                        # -> data/argo.json
-node --env-file=.env src/snapshot.js --out ~/hud/argo.json  # percorso a piacere
-node --env-file=.env src/snapshot.js --giorni 30 --no-orario
-node --env-file=.env src/snapshot.js --quiet                # solo il percorso del file, per gli script
-```
-
-Contiene **tutte** le sezioni: `profilo`, `compiti` e `attivita` degli ultimi `--giorni` giorni
-(default 14), `promemoria` futuri, `voti` con medie, `scrutinio`, `assenze`, `note`, `docenti`,
-`bacheca`, `ricevimento`, `pagamenti`, `iniziative`, `corsiRecupero`, `mensa` e `orario` dei
-prossimi 7 giorni (escludibile con `--no-orario`). In testa c'è `conteggi` con il numero di voci
-per sezione, comodo per un indicatore.
-
-Costa ~4 secondi e una quindicina di chiamate. Ogni sezione è indipendente: se una non risponde
-la cache resta valida e l'errore finisce su stderr. Il file viene scritto in modo atomico
-(temporaneo + rename) e protetto da un lock, quindi può essere lanciato da un cron, da un
-pulsante o da due processi insieme senza corrompere nulla. Permessi `600`: contiene dati
-personali.
-
-Lettura da altri programmi, senza chiamare il portale:
-
-```bash
-jq -r '.compiti[:3][] | "\(.data) \(.materia) — \(.compiti|join(" · "))"' data/argo.json
-jq -r '.promemoria[] | "\(.data) \(.testo|gsub("\n";" "))"' data/argo.json
-jq -r '.orario | to_entries | map(select(.value|length>0)) | sort_by(.key) | .[0] |
-       "\(.key): " + ([.value[] | "\(.ora)^ \(.materia)"]|join(" · "))' data/argo.json
-```
-
-## Configurazione nei client MCP
+### Nei client MCP
 
 **Claude Desktop** (`claude_desktop_config.json`):
 
@@ -139,19 +85,13 @@ jq -r '.orario | to_entries | map(select(.value|length>0)) | sort_by(.key) | .[0
     "didup": {
       "command": "node",
       "args": ["/percorso/assoluto/didup-mcp/src/index.js"],
-      "env": {
-        "CODICE_SCUOLA": "SS12345",
-        "USERNAME": "nome.utente.alunno",
-        "PASSWORD": "password"
-      }
+      "env": { "CODICE_SCUOLA": "SS12345", "USERNAME": "nome.utente", "PASSWORD": "password" }
     }
   }
 }
 ```
 
-Le credenziali sono quelle dell'alunno: nessun token CIE da rinnovare, nessuna app da approvare.
-
-**VS Code / Cursor** (`.vscode/mcp.json` o `mcp.json`):
+**VS Code / Cursor** (`.vscode/mcp.json`):
 
 ```json
 {
@@ -160,118 +100,209 @@ Le credenziali sono quelle dell'alunno: nessun token CIE da rinnovare, nessuna a
       "type": "stdio",
       "command": "node",
       "args": ["/percorso/assoluto/didup-mcp/src/index.js"],
-      "env": {
-        "CODICE_SCUOLA": "SS12345",
-        "USERNAME": "nome.utente.alunno",
-        "PASSWORD": "password"
-      }
+      "env": { "CODICE_SCUOLA": "SS12345", "USERNAME": "nome.utente", "PASSWORD": "password" }
     }
   }
 }
 ```
 
-Le credenziali restano in locale: il server parla solo con `portaleargo.it` e
-`didattica.portaleargo.it`, non invia nulla a terzi.
+Le credenziali restano in locale: il server parla solo con `portaleargo.it`,
+`auth.portaleargo.it` e `didattica.portaleargo.it`.
 
-## Tool
+## Strumenti
 
-| Tool | A cosa serve | Esempio di domanda |
+Le date si passano come `YYYY-MM-DD` o `GG/MM/AAAA`. Per `orario` e `diario` si può usare
+anche `oggi`, `domani`, `ieri` o il nome del giorno (`lunedi`, `venerdi`).
+
+### Scuola, giorno per giorno
+
+| Strumento | Cosa restituisce | Domanda tipica |
 |---|---|---|
-| `profilo` | studente, scuola, classe, anno; `dettagli=true` per anagrafica di segreteria | «che classe faccio?» |
-| `registro` | attività svolte e compiti assegnati, con filtri materia/testo/date | «cosa abbiamo fatto di storia a novembre?», «i compiti di matematica» |
+| `profilo` | studente, scuola, classe, corso, anno (`dettagli=true` per l'anagrafica di segreteria) | «che classe faccio?» |
+| `orario` | orario di un giorno o di più giorni consecutivi, con le ore libere | «che materie ho domani?» |
+| `registro` | attività svolte e compiti assegnati, con filtri materia/testo/date | «cosa abbiamo fatto di storia a novembre?» |
+| `diario` | un giorno intero: orario, svolto, compiti ed eventi di appello | «cosa ho fatto ieri a scuola?» |
 | `promemoria` | verifiche, interrogazioni, consegne inserite dai docenti | «quando ho la verifica di inglese?» |
-| `voti` | voti con tipo e commento, media generale e medie per materia | «come vado in matematica?» |
-| `scrutinio` | pagella per periodo (scritto, orale, pratico, assenze) | «com'è andato il trimestre?» |
-| `assenze` | assenze, ritardi, uscite con stato giustificazione | «quante assenze ho?» |
-| `note` | note disciplinari e generiche | «ci sono note?» |
-| `bacheca` | circolari con allegati (`storico=true` per l'archivio) | «c'è qualche circolare sullo sciopero?» |
-| `allegato` | scarica il PDF di un allegato della bacheca | «leggimi la circolare 188» |
-| `orario` | orario di un giorno o di più giorni | «cosa ho domani?» |
+| `assenze` | assenze, ritardi, uscite con stato della giustificazione e riepilogo | «quante assenze ho?» |
+| `note` | note disciplinari e generiche, con autore e categoria | «ci sono note?» |
+
+### Valutazioni
+
+| Strumento | Cosa restituisce | Domanda tipica |
+|---|---|---|
+| `voti` | voti con tipo e commento, media generale e medie per materia (scritto/orale) | «come vado in matematica?» |
+| `scrutinio` | pagella per periodo: scritto, orale, pratico, assenze | «com'è andato il trimestre?» |
+| `giudizi` | giudizi sintetici per quadro, quando la scuola li pubblica | «hanno scritto giudizi su di me?» |
+| `curriculum` | storico degli anni con classe, esito, credito e media | «che esito avevo l'anno scorso?» |
+
+### Comunicazioni e documenti
+
+| Strumento | Cosa restituisce | Domanda tipica |
+|---|---|---|
+| `bacheca` | circolari con autore, categoria, scadenza e allegati (`storico=true` per l'archivio) | «c'è qualche circolare sullo sciopero?» |
+| `bacheca_alunno` | comunicazioni della bacheca personale dello studente | «ho comunicazioni mie?» |
+| `allegato` | scarica il PDF di un allegato (link firmato + contenuto) | «leggimi la circolare 188» |
+| `condivisione` | documenti condivisi dalla scuola con la famiglia | «la scuola ha condiviso dei file?» |
+| `comunicazioni_mim` | comunicazioni del Ministero indirizzate all'alunno | «ci sono comunicazioni del ministero?» |
+
+### Servizi e rapporti con la scuola
+
+| Strumento | Cosa restituisce | Domanda tipica |
+|---|---|---|
 | `docenti` | docenti della classe con materie ed email | «chi insegna inglese?» |
-| `ricevimento` | disponibilità per i colloqui e prenotazioni fatte | «quando posso parlare con la prof di italiano?» |
-| `pagamenti` | tasse e contributi con scadenza e stato | «cosa devo ancora pagare?» |
-| `iniziative` | uscite, viaggi e attività collegiali | «ci sono gite in programma?» |
-| `corsi_recupero` | corsi di recupero attivati | «ci sono corsi di recupero?» |
-| `mensa` | pasti, se il servizio è attivo | «cosa si mangia domani?» |
+| `ricevimento` | disponibilità per i colloqui e prenotazioni già fatte | «quando posso parlare con la prof di italiano?» |
+| `pagamenti` | tasse e contributi con importo, scadenza e stato | «cosa devo ancora pagare?» |
+| `iniziative` | uscite, viaggi e attività collegiali proposte alla classe | «ci sono gite in programma?» |
+| `preautorizzazioni` | uscite autonome autorizzate in anticipo | «ho una preautorizzazione per uscire prima?» |
+| `corsi_recupero` | corsi di recupero attivati, con calendario | «ci sono corsi di recupero?» |
+| `mensa` | pasti prenotati o disponibili, se il servizio è attivo | «cosa si mangia domani?» |
 
-Le date si passano in `YYYY-MM-DD` o `GG/MM/AAAA`. Per `orario` si può usare anche
-`oggi`, `domani` o il nome del giorno (`lunedi`, `venerdi`).
+Molte sezioni possono essere **vuote**: dipendono dalla scuola. `giudizi`, `comunicazioni_mim`,
+`preautorizzazioni`, `condivisione` e `mensa` rispondono con `totale: 0` (o `attive: false`)
+quando la scuola non li usa. Non è un errore.
 
-Esempio di risposta di `registro`:
+### Esempio di risposta
+
+`registro` con `tipo=compiti`:
 
 ```json
 {
   "totale": 103,
   "voci": [
     {
-      "data": "2026-12-18",
+      "data": "2026-12-11",
+      "futuro": false,
       "ora": 4,
       "materia": "LINGUA INGLESE",
-      "docente": "C. NOME",
-      "attivita": "Lettura p 30.",
-      "compiti": ["Es 1 p 30."],
-      "firmato": false
+      "docente": "Prof.ssa Bianchi",
+      "attivita": "Correzione compiti. Present simple.",
+      "compiti": ["Es 3-4 p 12. Studiare il present simple."],
+      "firmato": true
     }
   ]
 }
 ```
 
+## Provare da terminale
+
+```bash
+node --env-file=.env test/smoke.js                      # tutti i tool, un estratto di ognuno
+node --env-file=.env test/smoke.js registro             # un tool, risposta completa
+node --env-file=.env test/smoke.js registro tipo=compiti materia=inglese limit=3
+node --env-file=.env test/smoke.js orario giorno=domani
+node --env-file=.env test/smoke.js bacheca cerca=sciopero
+```
+
+Gli argomenti sono `chiave=valore`, gli stessi dello schema del tool; numeri e booleani
+vengono convertiti da soli.
+
+Con l'interfaccia web ufficiale:
+
+```bash
+npx @modelcontextprotocol/inspector node --env-file=.env src/index.js
+```
+
+## Snapshot per uso offline
+
+Se un altro programma (agente vocale, HUD, cron notturno) deve leggere i dati senza
+chiamare il portale, `src/snapshot.js` fa un solo login e scrive tutto in un file JSON:
+
+```bash
+node --env-file=.env src/snapshot.js                        # -> data/argo.json
+node --env-file=.env src/snapshot.js --out ~/hud/argo.json  # percorso a piacere
+node --env-file=.env src/snapshot.js --giorni 30 --no-orario
+node --env-file=.env src/snapshot.js --quiet                # solo il percorso, per gli script
+```
+
+Contiene profilo, compiti e attività degli ultimi `--giorni` giorni (default 14), promemoria
+futuri, voti con medie, scrutinio, assenze, note, docenti, bacheca, ricevimento, pagamenti,
+iniziative, corsi di recupero, mensa e orario dei prossimi 7 giorni.
+
+Costa ~4 secondi e una quindicina di chiamate. Ogni sezione è indipendente: se una non
+risponde la cache resta valida e l'errore finisce su stderr. Scrittura **atomica** (temporaneo
++ rename) e **lock** contro esecuzioni sovrapposte, quindi si può lanciare da cron, da un
+pulsante o da due processi insieme. Permessi `600`: contiene dati personali.
+
+Lettura da altri programmi, senza toccare il portale:
+
+```bash
+jq -r '.compiti[:3][] | "\(.data) \(.materia) — \(.compiti|join(" · "))"' data/argo.json
+jq -r '.promemoria[] | "\(.data) \(.testo|gsub("\n";" "))"' data/argo.json
+jq -r '.orario | to_entries | map(select(.value|length>0)) | sort_by(.key) | .[0] |
+       "\(.key): " + ([.value[] | "\(.ora)^ \(.materia)"]|join(" · "))' data/argo.json
+```
+
 ## Come funziona
 
 ```
-authorize (PKCE)  ->  form SSO (codice scuola/utente/password dell'alunno)  ->  consent
-      ->  code  ->  POST /oauth2/token  ->  access token OIDC
-      ->  POST /famiglia/api/login      ->  x-auth-token + codice ministeriale
-      ->  POST /famiglia/api/...        ->  JSON
+GET  /oauth2/auth (PKCE nostra)      -> pagina SSO
+POST /auth/sso/login  (3 campi)      -> redirect, consenso, code
+POST /oauth2/token    (code+verifier)-> access token OIDC
+POST /famiglia/api/login             -> x-auth-token + codice ministeriale
+POST /famiglia/api/...               -> JSON
 ```
 
-Il flusso OIDC è ricostruito in HTTP puro: la PKCE (`code_challenge` S256) è generata dal
-server, il cookie di sessione SSO è gestito a mano. Non serve Chromium né un browser headless.
+La PKCE (`code_challenge` S256) è generata dal server e il cookie di sessione SSO è gestito a
+mano: nessun browser, nessun driver.
 
-Mappa degli endpoint usati:
+### Endpoint usati
 
 | Sezione | Endpoint |
 |---|---|
 | Profilo | `GET /profilo`, `POST /dettaglioprofilo` |
-| Registro, promemoria, voti, note, assenze, bacheca, docenti | `POST /dashboard/dashboard` (una chiamata, cache 2 min) |
+| Registro, promemoria, voti, note, assenze, bacheca, docenti, documenti condivisi | `POST /dashboard/dashboard` (una chiamata, cache 2 min) |
 | Pagella | `POST /famiglia/votiscrutinio` |
-| Bacheca storica | `POST /famiglia/storicobacheca` |
-| Allegati | `POST /famiglia/downloadallegatobacheca` |
 | Orario | `POST /famiglia/orario-giorno` (una chiamata per giorno) |
+| Bacheca storica / bacheca alunno | `POST /famiglia/storicobacheca`, `/famiglia/storicobachecaalunno` |
+| Allegati | `POST /famiglia/downloadallegatobacheca` → URL firmato |
+| Curriculum | `GET /famiglia/curriculum-alunno` |
+| Giudizi | `POST /famiglia/riquadri` |
+| Comunicazioni MIM | `GET /famiglia-mim/modulo-comunicazioni` |
 | Colloqui | `POST /ricevimento/load` |
 | Pagamenti | `POST /pagamenti/listatassealunni` |
-| Iniziative | `POST /attivita/lista` |
+| Iniziative e verbali | `POST /attivita/lista` (dettaglio per id non implementato) |
+| Preautorizzazioni | `POST /preautorizzazioni/listapreautorizzazioni` |
 | Corsi di recupero | `POST /famiglia/corsirecupero` |
 | Mensa | `POST /famiglia/mensa` |
 
 ## Sviluppo
 
 ```bash
-npm test                      # test dei normalizzatori, nessuna credenziale richiesta
-node test/smoke.js            # end-to-end sui tool reali (richiede credenziali)
+npm test                 # 16 test sui normalizzatori, nessuna credenziale richiesta
+node test/smoke.js       # end-to-end sui tool reali (serve il .env)
 ```
 
 ```
 src/argo.js       login OIDC/PKCE, sessione, chiamate API, cache
 src/normalize.js  payload del portale -> strutture compatte (funzioni pure)
-src/index.js      tool MCP e trasporto stdio
+src/index.js      i 23 tool MCP e il trasporto stdio
+src/snapshot.js   cache offline in un file JSON
 test/             test unitari e smoke test
+assets/           logo
 ```
 
-## Note e limiti
+Per aggiungere una sezione: una funzione pura in `normalize.js` (testabile senza credenziali),
+un `registerTool` in `index.js`, una riga nella tabella degli endpoint qui sopra.
 
-- **Serve un'utenza studente.** Con credenziali che passano da CIE/SPID il login non è
-  automatizzabile: il server si ferma al form, perché non può completare il secondo fattore.
-- **Solo lettura.** Il portale espone anche scritture (giustificare un'assenza, aderire a
-  un'iniziativa, prenotare un colloquio): non sono implementate di proposito.
+## Limiti
+
+- **Sola lettura.** Il portale espone anche scritture (giustificare un'assenza, aderire a
+  un'iniziativa, prenotare un colloquio, firmare un verbale): non sono implementate di
+  proposito, non stanno dietro a un LLM.
+- **Utenza studente.** Con credenziali che passano da CIE/SPID il login non è automatizzabile.
+- **Verbali PCTO** (`/attivita/dettaglio-*`) richiedono identificativi interni che il portale
+  non documenta: non implementati.
 - L'automazione dell'accesso a un registro elettronico può essere in contrasto con i termini
   d'uso del gestore: usala sull'account di cui sei titolare e a tuo rischio.
 - Il portale non è pensato come API pubblica: se Argo cambia il flusso SSO o gli endpoint,
-  questo server va aggiornato. La mappa degli endpoint è nella tabella qui sopra.
-- I dati letti sono dati personali (anche di minori se l'account è di uno studente):
-  restano sulla macchina dove gira il server, ma finiscono nel contesto del modello AI
-  che interroga i tool. Valuta tu a chi affidarli.
+  questo server va aggiornato.
+- I dati letti sono dati personali (di un minore, se l'account è di uno studente): restano
+  sulla macchina dove gira il server, ma finiscono nel contesto del modello AI che li chiede.
 
-## Licenza
+## Licenza e marchi
 
-MIT — vedi [LICENSE](LICENSE).
+Codice distribuito con licenza **MIT** — vedi [LICENSE](LICENSE).
+
+`didUP`, `Argo` e i rispettivi loghi sono marchi di **Argo Software S.r.l.** Il logo in
+`assets/` è usato solo per identificare il servizio di cui questo progetto è un client non
+ufficiale: **questo progetto non è affiliato, approvato o sponsorizzato da Argo Software**.

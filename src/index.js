@@ -126,6 +126,50 @@ server.registerTool(
     }),
 );
 
+server.registerTool(
+  "diario",
+  {
+    title: "Diario del giorno",
+    description:
+      "Un giorno di scuola visto da tutte le fonti insieme: orario delle lezioni, attività svolte, " +
+      "compiti assegnati e eventi di appello (assenze, ritardi, uscite) di quella data. " +
+      "E' la vista 'Diario' del portale, ricomposta da più endpoint.",
+    inputSchema: {
+      giorno: z.string().optional().describe("oggi, domani, ieri, nome del giorno o data (default oggi)"),
+    },
+  },
+  (args) =>
+    run(async () => {
+      const iso = risolviGiorno(args.giorno);
+      const dati = await argo.dashboard();
+      const giorno = { data: iso };
+
+      // orario: endpoint per giorno, una chiamata sola
+      try {
+        const json = await argo.call("/famiglia/orario-giorno", { datGiorno: iso });
+        giorno.ore = norm.orario(iso, json.data).ore;
+      } catch (e) {
+        giorno.ore = [];
+        giorno.oreErrore = e.message;
+      }
+
+      const nelloStessoGiorno = (voci) =>
+        (voci ?? []).filter((v) => norm.data(v.datGiorno) === iso);
+      giorno.attivita = nelloStessoGiorno(dati.registro)
+        .filter((r) => String(r.attivita ?? "").trim())
+        .map((r) => ({ materia: r.materia, docente: r.docente ?? null, attivita: String(r.attivita).trim() }));
+      giorno.compiti = nelloStessoGiorno(dati.registro)
+        .filter((r) => (Array.isArray(r.compiti) ? r.compiti.length : String(r.compiti ?? "").trim()))
+        .map((r) => ({
+          materia: r.materia,
+          compiti: (Array.isArray(r.compiti) ? r.compiti : [])
+            .map((c) => (typeof c === "string" ? c : c?.compito)).filter(Boolean),
+        }));
+      giorno.eventi = norm.assenze(dati, { dataDa: iso, dataA: iso }).eventi;
+      return giorno;
+    }),
+);
+
 // --------------------------------------------------------------- promemoria
 server.registerTool(
   "promemoria",
@@ -424,6 +468,86 @@ server.registerTool(
         return norm.mensa(await argo.call("/famiglia/mensa", {}));
       } catch (e) {
         if (e instanceof ArgoError) return { attiva: false, messaggio: e.message, giorni: [] };
+        throw e;
+      }
+    }),
+);
+
+server.registerTool(
+  "curriculum",
+  {
+    title: "Curriculum dello studente",
+    description: "Storico degli anni scolastici con classe, esito, credito e media.",
+    inputSchema: {},
+  },
+  () => run(async () => norm.curriculum(await argo.call("/famiglia/curriculum-alunno"))),
+);
+
+server.registerTool(
+  "giudizi",
+  {
+    title: "Giudizi",
+    description: "Giudizi sintetici per quadro (competenze, comportamento) quando la scuola li pubblica.",
+    inputSchema: {},
+  },
+  () => run(async () => norm.giudizi(await argo.call("/famiglia/riquadri", {}))),
+);
+
+server.registerTool(
+  "comunicazioni_mim",
+  {
+    title: "Comunicazioni MIM",
+    description: "Comunicazioni del Ministero indirizzate all'alunno (modulo comunicazioni MIM).",
+    inputSchema: {},
+  },
+  () => run(async () => norm.comunicazioniMim(await argo.call("/famiglia-mim/modulo-comunicazioni"))),
+);
+
+server.registerTool(
+  "bacheca_alunno",
+  {
+    title: "Bacheca dell'alunno",
+    description: "Comunicazioni della bacheca personale dello studente, con allegati. Archivio completo.",
+    inputSchema: {
+      cerca: z.string().optional().describe("Parole da cercare nell'oggetto"),
+      mese: z.string().optional().describe("Filtra per mese, formato MM/YYYY"),
+      limit: z.number().int().min(1).max(200).optional(),
+    },
+  },
+  (args) =>
+    run(async () => {
+      const pkScheda = (await argo.profilo())?.scheda?.pk;
+      const json = await argo.call("/famiglia/storicobachecaalunno", { pkScheda });
+      return { ...norm.bachecaAlunno(json), pkScheda };
+    }),
+);
+
+server.registerTool(
+  "condivisione",
+  {
+    title: "Documenti condivisi",
+    description: "File che la scuola ha condiviso con la famiglia (modulo Condivisione).",
+    inputSchema: {},
+  },
+  () => run(async () => norm.condivisione(await argo.dashboard())),
+);
+
+server.registerTool(
+  "preautorizzazioni",
+  {
+    title: "Preautorizzazioni",
+    description: "Uscite autonome autorizzate in anticipo. Se la scuola non usa il servizio lo dichiara.",
+    inputSchema: {},
+  },
+  () =>
+    run(async () => {
+      // il portale risponde success=false quando il servizio non è attivo: non è un errore
+      try {
+        return norm.preautorizzazioni(await argo.call("/preautorizzazioni/listapreautorizzazioni", {}));
+      } catch (e) {
+        if (e instanceof ArgoError) {
+          return { attive: false, messaggio: e.message, totale: 0, preautorizzazioni: [] };
+        }
         throw e;
       }
     }),

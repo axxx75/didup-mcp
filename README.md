@@ -22,7 +22,7 @@
 
 ## Perché esiste
 Avevo bisogno di snellire il controllo del registro elettronico per integrarlo con un eventuale 
-assistente AI. Avevo trovato un progetto qui su github () ma non più funzionante e mantenuto, l'idea 
+assistente AI. Avevo trovato un progetto qui su GitHub, ma non più funzionante né mantenuto: l'idea 
 mi è piaciuta e ho pensato di riscriverlo in modo che il mio assistente potesse leggere il 
 registro di famiglia. Questo server fa tre cose e nient'altro:
 

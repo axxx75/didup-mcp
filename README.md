@@ -272,14 +272,14 @@ mano: nessun browser, nessun driver.
 ## Sviluppo
 
 ```bash
-npm test                 # 16 test sui normalizzatori, nessuna credenziale richiesta
+npm test                 # 17 test sui normalizzatori, nessuna credenziale richiesta
 node test/smoke.js       # end-to-end sui tool reali (serve il .env)
 ```
 
 ```
 src/argo.js       login OIDC/PKCE, sessione, chiamate API, cache
 src/normalize.js  payload del portale -> strutture compatte (funzioni pure)
-src/index.js      i 23 tool MCP e il trasporto stdio
+src/index.js      i 24 tool MCP e il trasporto stdio
 src/snapshot.js   cache offline in un file JSON
 test/             test unitari e smoke test
 assets/           logo

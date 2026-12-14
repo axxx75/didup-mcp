@@ -153,7 +153,7 @@ anche `oggi`, `domani`, `ieri` o il nome del giorno (`lunedi`, `venerdi`).
 | Strumento | Cosa restituisce | Domanda tipica |
 |---|---|---|
 | `bacheca` | circolari con autore, categoria, scadenza e allegati (`storico=true` per l'archivio) | «c'è qualche circolare sullo sciopero?» |
-| `bacheca_alunno` | comunicazioni della bacheca personale dello studente | «ho comunicazioni mie?» |
+| `bacheca_alunno` | comunicazioni della bacheca personale dello studente (archivio completo; filtri `cerca`, `mese`, `limit`, default 15) | «ho comunicazioni mie?» |
 | `allegato` | scarica il PDF di un allegato: link firmato + PDF come risorsa MCP (`application/pdf`, max 20 MB); `solo_link=true` per avere solo l'URL | «leggimi la circolare 188» |
 | `condivisione` | documenti condivisi dalla scuola con la famiglia | «la scuola ha condiviso dei file?» |
 | `comunicazioni_mim` | comunicazioni del Ministero indirizzate all'alunno | «ci sono comunicazioni del ministero?» |

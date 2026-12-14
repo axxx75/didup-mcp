@@ -495,18 +495,28 @@ server.registerTool(
   "bacheca_alunno",
   {
     title: "Bacheca dell'alunno",
-    description: "Comunicazioni della bacheca personale dello studente, con allegati. Archivio completo.",
+    description:
+      "Comunicazioni della bacheca personale dello studente, con allegati, lette dall'archivio completo. " +
+      "Dalla più recente; filtri per parole e mese, default 15 voci (totale dice quante ce ne sono).",
     inputSchema: {
-      cerca: z.string().optional().describe("Parole da cercare nell'oggetto"),
+      cerca: z.string().optional().describe("Parole da cercare in oggetto, categoria e autore"),
       mese: z.string().optional().describe("Filtra per mese, formato MM/YYYY"),
-      limit: z.number().int().min(1).max(200).optional(),
+      limit: z.number().int().min(1).max(200).optional().describe("Massimo voci (default 15)"),
     },
   },
   (args) =>
     run(async () => {
       const pkScheda = (await argo.profilo())?.scheda?.pk;
       const json = await argo.call("/famiglia/storicobachecaalunno", { pkScheda });
-      return { ...norm.bachecaAlunno(json), pkScheda };
+      return {
+        ...norm.bachecaAlunno(json, {
+          cerca: args.cerca,
+          mese: args.mese,
+          limit: args.limit ?? 15,
+          viste: false,
+        }),
+        pkScheda,
+      };
     }),
 );
 

@@ -537,9 +537,12 @@ export function comunicazioniMim(json) {
   return { totale: voci.length, comunicazioni: voci };
 }
 
-/** Bacheca dell'alunno (POST /famiglia/storicobachecaalunno): stesso formato delle circolari. */
-export function bachecaAlunno(json) {
-  return bacheca(json?.data?.bachecaAlunno ?? []);
+/**
+ * Bacheca dell'alunno (POST /famiglia/storicobachecaalunno): stesso formato e stessi
+ * filtri delle circolari (cerca, mese, limit, viste).
+ */
+export function bachecaAlunno(json, filtri = {}) {
+  return bacheca(json?.data?.bachecaAlunno ?? [], filtri);
 }
 
 /** File condivisi dalla scuola (dati.fileCondivisi della dashboard). */

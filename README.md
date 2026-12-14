@@ -269,7 +269,7 @@ mano: nessun browser, nessun driver.
 | Sezione | Endpoint |
 |---|---|
 | Profilo | `GET /profilo`, `POST /dettaglioprofilo` |
-| Registro, promemoria, voti, note, assenze, bacheca, docenti, documenti condivisi | `POST /dashboard/dashboard` (una chiamata, cache 2 min) |
+| Registro, promemoria, voti, note, assenze, bacheca, docenti, documenti condivisi | `POST /dashboard/dashboard` (una chiamata, cache 2 min; dati dal 1° settembre dell'anno scolastico in corso) |
 | Novità (pallino di aggiornamento) | `POST /dashboard/what` |
 | Pagella | `POST /famiglia/votiscrutinio` |
 | Orario | `POST /famiglia/orario-giorno` (una chiamata per giorno) |
@@ -288,7 +288,7 @@ mano: nessun browser, nessun driver.
 ## Sviluppo
 
 ```bash
-npm test                 # 17 test sui normalizzatori, nessuna credenziale richiesta
+npm test                 # test unitari (normalizzatori, .env, lock, risposte MCP), senza credenziali
 node test/smoke.js       # end-to-end sui tool reali (serve il .env)
 ```
 

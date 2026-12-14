@@ -14,6 +14,8 @@
 
 import { createHash, randomBytes } from "node:crypto";
 
+import { inizioAnnoScolastico } from "./normalize.js";
+
 const CLIENT_ID = "8aef9dcb-e948-462a-a239-646a54a44ddb";
 const REDIRECT_URI = "https://www.portaleargo.it/famiglia/oidc-callback.html";
 const SSO_BASE = "https://www.portaleargo.it";
@@ -297,8 +299,10 @@ export function createClient(credentials) {
       if (!force && dashboardCache && Date.now() - dashboardAt < DASHBOARD_TTL_MS) {
         return dashboardCache;
       }
+      // dati dall'inizio dell'anno scolastico in corso: prima la data era fissa
+      // (2026-09-01) e dal settembre successivo avrebbe mescolato due anni
       const json = await call("/dashboard/dashboard", {
-        dataultimoaggiornamento: "2026-09-01 00:00:00",
+        dataultimoaggiornamento: `${inizioAnnoScolastico()} 00:00:00`,
         opzioni: null,
       });
       const dati = json?.data?.dati?.[0];

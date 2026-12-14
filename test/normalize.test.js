@@ -207,3 +207,11 @@ test("bacheca alunno: applica cerca, mese e limit come le circolari", () => {
   assert.equal(n.bachecaAlunno(tante).circolari.length, 15);
   assert.equal(n.bachecaAlunno(tante, { limit: 200 }).circolari.length, 20);
 });
+
+test("inizioAnnoScolastico: settembre-dicembre anno in corso, gennaio-agosto il precedente", () => {
+  assert.equal(n.inizioAnnoScolastico("2026-12-14"), "2026-09-01");
+  assert.equal(n.inizioAnnoScolastico("2027-03-10"), "2026-09-01");
+  assert.equal(n.inizioAnnoScolastico("2027-08-31"), "2026-09-01");
+  assert.equal(n.inizioAnnoScolastico("2027-09-01"), "2027-09-01");
+  assert.match(n.inizioAnnoScolastico(), /^\d{4}-09-01$/);
+});

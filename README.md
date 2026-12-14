@@ -236,6 +236,12 @@ risponde la cache resta valida e l'errore finisce su stderr. Scrittura **atomica
 + rename) e **lock** contro esecuzioni sovrapposte, quindi si può lanciare da cron, da un
 pulsante o da due processi insieme. Permessi `600`: contiene dati personali.
 
+Il lock (`<out>.lock`, contiene il PID) si **ripulisce da solo**: se il processo che lo teneva
+non esiste più (kill -9, crash, spegnimento) o se il lock ha più di 10 minuti, viene rimosso
+e l'esecuzione prosegue, segnalandolo su stderr anche con `--quiet`. Ctrl-C e `kill` normali
+lo rilasciano subito. Se un'altra esecuzione è davvero in corso, lo snapshot esce con codice 0
+senza aspettare: la cache esistente è ancora valida.
+
 Lettura da altri programmi, senza toccare il portale:
 
 ```bash
@@ -293,6 +299,7 @@ src/normalize.js  payload del portale -> strutture compatte (funzioni pure)
 src/risposte.js   formato delle risposte MCP (JSON, errori, risorse binarie)
 src/index.js      i 24 tool MCP e il trasporto stdio
 src/snapshot.js   cache offline in un file JSON
+src/lock.js       lock dello snapshot con pulizia dei lock orfani
 test/             test unitari e smoke test
 assets/           logo
 ```

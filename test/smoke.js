@@ -2,10 +2,10 @@
 /**
  * Smoke test + piccola CLI del server.
  *
- *   node --env-file=.env test/smoke.js                     tutti i tool, estratto di ogni risposta
- *   node --env-file=.env test/smoke.js registro            un tool, output completo
- *   node --env-file=.env test/smoke.js registro tipo=compiti materia=matematica limit=3
- *   node --env-file=.env test/smoke.js orario giorno=domani
+ *   node test/smoke.js                     tutti i tool, estratto di ogni risposta
+ *   node test/smoke.js registro            un tool, output completo
+ *   node test/smoke.js registro tipo=compiti materia=matematica limit=3
+ *   node test/smoke.js orario giorno=domani
  *
  * Serve solo per provare da terminale: gli argomenti sono chiave=valore e vengono
  * convertiti in numero o booleano quando ha senso.

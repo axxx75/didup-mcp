@@ -10,23 +10,20 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 import { createClient, ArgoError } from "./argo.js";
+import { loadConfig } from "./config.js";
 import * as norm from "./normalize.js";
 
-const env = {
-  codiceScuola: process.env.CODICE_SCUOLA?.trim(),
-  username: process.env.USERNAME?.trim(),
-  password: process.env.PASSWORD,
-};
-if (!env.codiceScuola || !env.username || !env.password) {
-  console.error(
-    "didup-mcp: mancano CODICE_SCUOLA, USERNAME e PASSWORD dell'alunno.\n" +
-      "Configurali nell'ambiente o nel blocco env del client MCP.\n" +
-      "Servono credenziali studente (senza SPID/CIE): quelle con identita' digitale non sono automatizzabili.",
-  );
+// Credenziali SEMPRE dal file .env del progetto, mai dalle variabili d'ambiente:
+// vedi src/config.js per il motivo (USERNAME di sistema su Windows).
+let config;
+try {
+  config = loadConfig();
+} catch (e) {
+  console.error(`didup-mcp: ${e.message}`);
   process.exit(1);
 }
 
-const argo = createClient(env);
+const argo = createClient(config.credentials);
 const server = new McpServer({ name: "didup-mcp", version: "1.0.0" });
 
 /** Risposta JSON leggibile; trasforma gli errori del portale in messaggi utili. */

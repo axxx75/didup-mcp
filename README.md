@@ -63,19 +63,29 @@ cd didup-mcp
 npm install
 ```
 
-Credenziali in un `.env` (già in `.gitignore`, permessi `600`):
+Credenziali nel file `.env` **nella cartella del progetto** (già in `.gitignore`, permessi `600`):
 
 ```bash
-printf 'CODICE_SCUOLA=SS12345\nUSERNAME=nome.utente\nPASSWORD=password\n' > .env
+cp .env.example .env     # poi compila CODICE_SCUOLA, USERNAME e PASSWORD
 chmod 600 .env
 ```
+
+Le credenziali si leggono **sempre e solo da questo file**, qualunque sia la cartella da cui
+viene avviato il server: le variabili d'ambiente del sistema e il blocco `env` dei client MCP
+vengono ignorati. È voluto: `USERNAME` esiste già come variabile di sistema su Windows (e su
+molti desktop Linux) e con `node --env-file` avrebbe la precedenza sul file, facendo fare il
+login con il nome dell'utente del PC. Se il file manca o è incompleto, il server si ferma
+all'avvio dicendo quali campi mancano.
+
+Il file accetta commenti (`#`), righe vuote, il prefisso `export` e valori tra apici: una
+password con spazi o con ` #` va scritta tra virgolette doppie, es. `PASSWORD="ab #12"`.
 
 | Variabile | Obbligatoria | Descrizione |
 |---|---|---|
 | `CODICE_SCUOLA` | sì | Codice ministeriale della scuola, es. `SS12345` |
 | `USERNAME` | sì | Nome utente **dell'alunno** |
 | `PASSWORD` | sì | Password **dell'alunno** |
-| `ARGO_CLIENT_VERSION` | no | Versione dichiarata nell'header `argo-client-version` (default `4.3.1`). Alzala da qui se il portale inizia a rifiutare le chiamate, senza toccare il codice |
+| `ARGO_CLIENT_VERSION` | no | Versione dichiarata nell'header `argo-client-version` (default `4.3.1`). Alzala nel `.env` se il portale inizia a rifiutare le chiamate, senza toccare il codice |
 
 ### Nei client MCP
 
@@ -86,8 +96,7 @@ chmod 600 .env
   "mcpServers": {
     "didup": {
       "command": "node",
-      "args": ["/percorso/assoluto/didup-mcp/src/index.js"],
-      "env": { "CODICE_SCUOLA": "SS12345", "USERNAME": "nome.utente", "PASSWORD": "password" }
+      "args": ["/percorso/assoluto/didup-mcp/src/index.js"]
     }
   }
 }
@@ -101,12 +110,13 @@ chmod 600 .env
     "didup": {
       "type": "stdio",
       "command": "node",
-      "args": ["/percorso/assoluto/didup-mcp/src/index.js"],
-      "env": { "CODICE_SCUOLA": "SS12345", "USERNAME": "nome.utente", "PASSWORD": "password" }
+      "args": ["/percorso/assoluto/didup-mcp/src/index.js"]
     }
   }
 }
 ```
+
+Nessun blocco `env`: le credenziali arrivano dal `.env` accanto al codice.
 
 Le credenziali restano in locale: il server parla solo con `portaleargo.it`,
 `auth.portaleargo.it` e `didattica.portaleargo.it`.
@@ -189,11 +199,11 @@ quando la scuola non li usa. Non è un errore.
 ## Provare da terminale
 
 ```bash
-node --env-file=.env test/smoke.js                      # tutti i tool, un estratto di ognuno
-node --env-file=.env test/smoke.js registro             # un tool, risposta completa
-node --env-file=.env test/smoke.js registro tipo=compiti materia=inglese limit=3
-node --env-file=.env test/smoke.js orario giorno=domani
-node --env-file=.env test/smoke.js bacheca cerca=sciopero
+node test/smoke.js                      # tutti i tool, un estratto di ognuno
+node test/smoke.js registro             # un tool, risposta completa
+node test/smoke.js registro tipo=compiti materia=inglese limit=3
+node test/smoke.js orario giorno=domani
+node test/smoke.js bacheca cerca=sciopero
 ```
 
 Gli argomenti sono `chiave=valore`, gli stessi dello schema del tool; numeri e booleani
@@ -202,7 +212,7 @@ vengono convertiti da soli.
 Con l'interfaccia web ufficiale:
 
 ```bash
-npx @modelcontextprotocol/inspector node --env-file=.env src/index.js
+npx @modelcontextprotocol/inspector node src/index.js
 ```
 
 ## Snapshot per uso offline
@@ -211,10 +221,10 @@ Se un altro programma (agente vocale, HUD, cron notturno) deve leggere i dati se
 chiamare il portale, `src/snapshot.js` fa un solo login e scrive tutto in un file JSON:
 
 ```bash
-node --env-file=.env src/snapshot.js                        # -> data/argo.json
-node --env-file=.env src/snapshot.js --out ~/hud/argo.json  # percorso a piacere
-node --env-file=.env src/snapshot.js --giorni 30 --no-orario
-node --env-file=.env src/snapshot.js --quiet                # solo il percorso, per gli script
+node src/snapshot.js                        # -> data/argo.json
+node src/snapshot.js --out ~/hud/argo.json  # percorso a piacere
+node src/snapshot.js --giorni 30 --no-orario
+node src/snapshot.js --quiet                # solo il percorso, per gli script
 ```
 
 Contiene profilo, compiti e attività degli ultimi `--giorni` giorni (default 14), promemoria
@@ -277,6 +287,7 @@ node test/smoke.js       # end-to-end sui tool reali (serve il .env)
 ```
 
 ```
+src/config.js     lettura del file .env (unica fonte delle credenziali)
 src/argo.js       login OIDC/PKCE, sessione, chiamate API, cache
 src/normalize.js  payload del portale -> strutture compatte (funzioni pure)
 src/index.js      i 24 tool MCP e il trasporto stdio

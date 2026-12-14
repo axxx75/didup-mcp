@@ -2,10 +2,10 @@
 /**
  * Cache locale: TUTTE le sezioni del portale in un file JSON, con un solo login.
  *
- *   node --env-file=.env src/snapshot.js                     -> data/argo.json
- *   node --env-file=.env src/snapshot.js --out ~/hud/argo.json
- *   node --env-file=.env src/snapshot.js --giorni 30 --no-orario
- *   node --env-file=.env src/snapshot.js --quiet             -> nessun output se va bene
+ *   node src/snapshot.js                                    -> data/argo.json
+ *   node src/snapshot.js --out ~/hud/argo.json
+ *   node src/snapshot.js --giorni 30 --no-orario
+ *   node src/snapshot.js --quiet                            -> nessun output se va bene
  *
  * Pensato per essere lanciato da un cron o da un pulsante di refresh:
  * scrive in modo atomico (file temporaneo + rename) e prende un lock per non
@@ -15,6 +15,7 @@ import { mkdir, open, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 import { createClient } from "./argo.js";
+import { loadConfig } from "./config.js";
 import * as norm from "./normalize.js";
 
 const argv = process.argv.slice(2);
@@ -51,13 +52,12 @@ async function lasciaLock() {
   await unlink(lockPath).catch(() => {});
 }
 
-const credenziali = {
-  codiceScuola: process.env.CODICE_SCUOLA?.trim(),
-  username: process.env.USERNAME?.trim(),
-  password: process.env.PASSWORD,
-};
-if (!credenziali.codiceScuola || !credenziali.username || !credenziali.password) {
-  log("Servono CODICE_SCUOLA, USERNAME e PASSWORD dell'alunno (vedi .env.example).");
+// Credenziali SEMPRE dal file .env del progetto (vedi src/config.js).
+let credenziali;
+try {
+  credenziali = loadConfig().credentials;
+} catch (e) {
+  console.error(e.message);
   process.exit(1);
 }
 

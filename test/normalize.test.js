@@ -183,3 +183,35 @@ test("novita: legge i flag del portale, anche con risposta vuota", () => {
   assert.equal(out.studente, "Rossi Mario");
   assert.deepEqual(n.novita({}).novitaDaVedere, false);
 });
+
+test("bacheca alunno: applica cerca, mese e limit come le circolari", () => {
+  const json = {
+    data: {
+      bachecaAlunno: [
+        { data: "2026-11-03", messaggio: "Colloquio di novembre", listaAllegati: [] },
+        { data: "2026-12-01", messaggio: "Uscita didattica al museo", listaAllegati: [] },
+        { data: "2026-12-10", messaggio: "Colloquio di dicembre", listaAllegati: [], isPresaVisione: true },
+        { data: "2026-12-12", messaggio: "Consegna pagella", listaAllegati: [] },
+      ],
+    },
+  };
+  assert.equal(n.bachecaAlunno(json, { cerca: "colloquio" }).totale, 2);
+  assert.equal(n.bachecaAlunno(json, { mese: "12/2026" }).totale, 3);
+  const limitato = n.bachecaAlunno(json, { limit: 2, viste: false });
+  assert.equal(limitato.totale, 4);
+  assert.equal(limitato.circolari.length, 2);
+  assert.equal(limitato.circolari[0].oggetto, "Consegna pagella");
+  assert.equal(limitato.nonVisionate, 3);
+  // senza filtri restano i default delle circolari (15 voci)
+  const tante = { data: { bachecaAlunno: Array.from({ length: 20 }, (_, i) => ({ data: `2026-10-${String(i + 1).padStart(2, "0")}`, messaggio: `m${i}` })) } };
+  assert.equal(n.bachecaAlunno(tante).circolari.length, 15);
+  assert.equal(n.bachecaAlunno(tante, { limit: 200 }).circolari.length, 20);
+});
+
+test("inizioAnnoScolastico: settembre-dicembre anno in corso, gennaio-agosto il precedente", () => {
+  assert.equal(n.inizioAnnoScolastico("2026-12-14"), "2026-09-01");
+  assert.equal(n.inizioAnnoScolastico("2027-03-10"), "2026-09-01");
+  assert.equal(n.inizioAnnoScolastico("2027-08-31"), "2026-09-01");
+  assert.equal(n.inizioAnnoScolastico("2027-09-01"), "2027-09-01");
+  assert.match(n.inizioAnnoScolastico(), /^\d{4}-09-01$/);
+});

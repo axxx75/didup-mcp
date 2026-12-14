@@ -14,6 +14,8 @@
 
 import { createHash, randomBytes } from "node:crypto";
 
+import { inizioAnnoScolastico } from "./normalize.js";
+
 const CLIENT_ID = "8aef9dcb-e948-462a-a239-646a54a44ddb";
 const REDIRECT_URI = "https://www.portaleargo.it/famiglia/oidc-callback.html";
 const SSO_BASE = "https://www.portaleargo.it";
@@ -21,9 +23,9 @@ const API_BASE = "https://didattica.portaleargo.it/famiglia/api";
 /**
  * Versione dichiarata nell'header `argo-client-version`. Il portale si aspetta quella
  * dell'app didUP; se un giorno rifiuta le chiamate (401/403 o "aggiorna l'app"), basta
- * alzarla da ambiente senza toccare il codice: ARGO_CLIENT_VERSION=4.4.0
+ * alzarla nel file .env senza toccare il codice: ARGO_CLIENT_VERSION=4.4.0
  */
-const CLIENT_VERSION = process.env.ARGO_CLIENT_VERSION?.trim() || "4.3.1";
+export const DEFAULT_CLIENT_VERSION = "4.3.1";
 const UA =
   "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/134.0.0.0 Safari/537.36";
 
@@ -46,6 +48,7 @@ export class ArgoError extends Error {
  */
 export async function login(credentials) {
   const { codiceScuola, username, password } = credentials;
+  const clientVersion = credentials.clientVersion || DEFAULT_CLIENT_VERSION;
   if (!codiceScuola || !username || !password) {
     throw new ArgoError("Servono CODICE_SCUOLA, USERNAME e PASSWORD.");
   }
@@ -182,7 +185,7 @@ export async function login(credentials) {
   // 6. access token -> x-auth-token + codice ministeriale
   res = await fetch(`${API_BASE}/login`, {
     method: "POST",
-    headers: apiHeaders(token.access_token),
+    headers: apiHeaders(token.access_token, null, clientVersion),
     body: "{}",
     signal: AbortSignal.timeout(30_000),
   });
@@ -196,16 +199,17 @@ export async function login(credentials) {
     accessToken: token.access_token,
     authToken: profilo.token,
     codMin: profilo.codMin,
+    clientVersion,
     expiresAt:
       Date.now() + Math.max(300, Number(token.expires_in) || 3600) * 1000 - EXPIRY_MARGIN_MS,
   };
 }
 
-function apiHeaders(accessToken, session) {
+function apiHeaders(accessToken, session, clientVersion = session?.clientVersion) {
   const headers = {
     authorization: `Bearer ${accessToken}`,
     "content-type": "application/json",
-    "argo-client-version": CLIENT_VERSION,
+    "argo-client-version": clientVersion || DEFAULT_CLIENT_VERSION,
     "os-type": "WEB",
     origin: SSO_BASE,
     referer: `${SSO_BASE}/`,
@@ -220,7 +224,7 @@ function apiHeaders(accessToken, session) {
 
 /**
  * Sessione di lavoro: login lazy, un solo login in parallelo, rinnovo su 401.
- * `cache` opzionale: oggetto con get/set per persistere il token (es. file).
+ * `credentials`: { codiceScuola, username, password, clientVersion? } da loadConfig().
  */
 export function createClient(credentials) {
   let session = null;
@@ -295,8 +299,10 @@ export function createClient(credentials) {
       if (!force && dashboardCache && Date.now() - dashboardAt < DASHBOARD_TTL_MS) {
         return dashboardCache;
       }
+      // dati dall'inizio dell'anno scolastico in corso: prima la data era fissa
+      // (2026-09-01) e dal settembre successivo avrebbe mescolato due anni
       const json = await call("/dashboard/dashboard", {
-        dataultimoaggiornamento: "2026-09-01 00:00:00",
+        dataultimoaggiornamento: `${inizioAnnoScolastico()} 00:00:00`,
         opzioni: null,
       });
       const dati = json?.data?.dati?.[0];

@@ -63,19 +63,29 @@ cd didup-mcp
 npm install
 ```
 
-Credenziali in un `.env` (già in `.gitignore`, permessi `600`):
+Credenziali nel file `.env` **nella cartella del progetto** (già in `.gitignore`, permessi `600`):
 
 ```bash
-printf 'CODICE_SCUOLA=SS12345\nUSERNAME=nome.utente\nPASSWORD=password\n' > .env
+cp .env.example .env     # poi compila CODICE_SCUOLA, USERNAME e PASSWORD
 chmod 600 .env
 ```
+
+Le credenziali si leggono **sempre e solo da questo file**, qualunque sia la cartella da cui
+viene avviato il server: le variabili d'ambiente del sistema e il blocco `env` dei client MCP
+vengono ignorati. È voluto: `USERNAME` esiste già come variabile di sistema su Windows (e su
+molti desktop Linux) e con `node --env-file` avrebbe la precedenza sul file, facendo fare il
+login con il nome dell'utente del PC. Se il file manca o è incompleto, il server si ferma
+all'avvio dicendo quali campi mancano.
+
+Il file accetta commenti (`#`), righe vuote, il prefisso `export` e valori tra apici: una
+password con spazi o con ` #` va scritta tra virgolette doppie, es. `PASSWORD="ab #12"`.
 
 | Variabile | Obbligatoria | Descrizione |
 |---|---|---|
 | `CODICE_SCUOLA` | sì | Codice ministeriale della scuola, es. `SS12345` |
 | `USERNAME` | sì | Nome utente **dell'alunno** |
 | `PASSWORD` | sì | Password **dell'alunno** |
-| `ARGO_CLIENT_VERSION` | no | Versione dichiarata nell'header `argo-client-version` (default `4.3.1`). Alzala da qui se il portale inizia a rifiutare le chiamate, senza toccare il codice |
+| `ARGO_CLIENT_VERSION` | no | Versione dichiarata nell'header `argo-client-version` (default `4.3.1`). Alzala nel `.env` se il portale inizia a rifiutare le chiamate, senza toccare il codice |
 
 ### Nei client MCP
 
@@ -86,8 +96,7 @@ chmod 600 .env
   "mcpServers": {
     "didup": {
       "command": "node",
-      "args": ["/percorso/assoluto/didup-mcp/src/index.js"],
-      "env": { "CODICE_SCUOLA": "SS12345", "USERNAME": "nome.utente", "PASSWORD": "password" }
+      "args": ["/percorso/assoluto/didup-mcp/src/index.js"]
     }
   }
 }
@@ -101,12 +110,13 @@ chmod 600 .env
     "didup": {
       "type": "stdio",
       "command": "node",
-      "args": ["/percorso/assoluto/didup-mcp/src/index.js"],
-      "env": { "CODICE_SCUOLA": "SS12345", "USERNAME": "nome.utente", "PASSWORD": "password" }
+      "args": ["/percorso/assoluto/didup-mcp/src/index.js"]
     }
   }
 }
 ```
+
+Nessun blocco `env`: le credenziali arrivano dal `.env` accanto al codice.
 
 Le credenziali restano in locale: il server parla solo con `portaleargo.it`,
 `auth.portaleargo.it` e `didattica.portaleargo.it`.
@@ -143,8 +153,8 @@ anche `oggi`, `domani`, `ieri` o il nome del giorno (`lunedi`, `venerdi`).
 | Strumento | Cosa restituisce | Domanda tipica |
 |---|---|---|
 | `bacheca` | circolari con autore, categoria, scadenza e allegati (`storico=true` per l'archivio) | «c'è qualche circolare sullo sciopero?» |
-| `bacheca_alunno` | comunicazioni della bacheca personale dello studente | «ho comunicazioni mie?» |
-| `allegato` | scarica il PDF di un allegato (link firmato + contenuto) | «leggimi la circolare 188» |
+| `bacheca_alunno` | comunicazioni della bacheca personale dello studente (archivio completo; filtri `cerca`, `mese`, `limit`, default 15) | «ho comunicazioni mie?» |
+| `allegato` | scarica il PDF di un allegato: link firmato + PDF come risorsa MCP (`application/pdf`, max 20 MB); `solo_link=true` per avere solo l'URL | «leggimi la circolare 188» |
 | `condivisione` | documenti condivisi dalla scuola con la famiglia | «la scuola ha condiviso dei file?» |
 | `comunicazioni_mim` | comunicazioni del Ministero indirizzate all'alunno | «ci sono comunicazioni del ministero?» |
 
@@ -189,11 +199,11 @@ quando la scuola non li usa. Non è un errore.
 ## Provare da terminale
 
 ```bash
-node --env-file=.env test/smoke.js                      # tutti i tool, un estratto di ognuno
-node --env-file=.env test/smoke.js registro             # un tool, risposta completa
-node --env-file=.env test/smoke.js registro tipo=compiti materia=inglese limit=3
-node --env-file=.env test/smoke.js orario giorno=domani
-node --env-file=.env test/smoke.js bacheca cerca=sciopero
+node test/smoke.js                      # tutti i tool, un estratto di ognuno
+node test/smoke.js registro             # un tool, risposta completa
+node test/smoke.js registro tipo=compiti materia=inglese limit=3
+node test/smoke.js orario giorno=domani
+node test/smoke.js bacheca cerca=sciopero
 ```
 
 Gli argomenti sono `chiave=valore`, gli stessi dello schema del tool; numeri e booleani
@@ -202,7 +212,7 @@ vengono convertiti da soli.
 Con l'interfaccia web ufficiale:
 
 ```bash
-npx @modelcontextprotocol/inspector node --env-file=.env src/index.js
+npx @modelcontextprotocol/inspector node src/index.js
 ```
 
 ## Snapshot per uso offline
@@ -211,10 +221,10 @@ Se un altro programma (agente vocale, HUD, cron notturno) deve leggere i dati se
 chiamare il portale, `src/snapshot.js` fa un solo login e scrive tutto in un file JSON:
 
 ```bash
-node --env-file=.env src/snapshot.js                        # -> data/argo.json
-node --env-file=.env src/snapshot.js --out ~/hud/argo.json  # percorso a piacere
-node --env-file=.env src/snapshot.js --giorni 30 --no-orario
-node --env-file=.env src/snapshot.js --quiet                # solo il percorso, per gli script
+node src/snapshot.js                        # -> data/argo.json
+node src/snapshot.js --out ~/hud/argo.json  # percorso a piacere
+node src/snapshot.js --giorni 30 --no-orario
+node src/snapshot.js --quiet                # solo il percorso, per gli script
 ```
 
 Contiene profilo, compiti e attività degli ultimi `--giorni` giorni (default 14), promemoria
@@ -225,6 +235,12 @@ Costa ~4 secondi e una quindicina di chiamate. Ogni sezione è indipendente: se 
 risponde la cache resta valida e l'errore finisce su stderr. Scrittura **atomica** (temporaneo
 + rename) e **lock** contro esecuzioni sovrapposte, quindi si può lanciare da cron, da un
 pulsante o da due processi insieme. Permessi `600`: contiene dati personali.
+
+Il lock (`<out>.lock`, contiene il PID) si **ripulisce da solo**: se il processo che lo teneva
+non esiste più (kill -9, crash, spegnimento) o se il lock ha più di 10 minuti, viene rimosso
+e l'esecuzione prosegue, segnalandolo su stderr anche con `--quiet`. Ctrl-C e `kill` normali
+lo rilasciano subito. Se un'altra esecuzione è davvero in corso, lo snapshot esce con codice 0
+senza aspettare: la cache esistente è ancora valida.
 
 Lettura da altri programmi, senza toccare il portale:
 
@@ -253,7 +269,7 @@ mano: nessun browser, nessun driver.
 | Sezione | Endpoint |
 |---|---|
 | Profilo | `GET /profilo`, `POST /dettaglioprofilo` |
-| Registro, promemoria, voti, note, assenze, bacheca, docenti, documenti condivisi | `POST /dashboard/dashboard` (una chiamata, cache 2 min) |
+| Registro, promemoria, voti, note, assenze, bacheca, docenti, documenti condivisi | `POST /dashboard/dashboard` (una chiamata, cache 2 min; dati dal 1° settembre dell'anno scolastico in corso) |
 | Novità (pallino di aggiornamento) | `POST /dashboard/what` |
 | Pagella | `POST /famiglia/votiscrutinio` |
 | Orario | `POST /famiglia/orario-giorno` (una chiamata per giorno) |
@@ -272,15 +288,18 @@ mano: nessun browser, nessun driver.
 ## Sviluppo
 
 ```bash
-npm test                 # 16 test sui normalizzatori, nessuna credenziale richiesta
+npm test                 # test unitari (normalizzatori, .env, lock, risposte MCP), senza credenziali
 node test/smoke.js       # end-to-end sui tool reali (serve il .env)
 ```
 
 ```
+src/config.js     lettura del file .env (unica fonte delle credenziali)
 src/argo.js       login OIDC/PKCE, sessione, chiamate API, cache
 src/normalize.js  payload del portale -> strutture compatte (funzioni pure)
-src/index.js      i 23 tool MCP e il trasporto stdio
+src/risposte.js   formato delle risposte MCP (JSON, errori, risorse binarie)
+src/index.js      i 24 tool MCP e il trasporto stdio
 src/snapshot.js   cache offline in un file JSON
+src/lock.js       lock dello snapshot con pulizia dei lock orfani
 test/             test unitari e smoke test
 assets/           logo
 ```

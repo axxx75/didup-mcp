@@ -1,7 +1,7 @@
 {
   "name": "didup-mcp",
   "version": "1.0.0",
-  "description": "MCP server per il registro elettronico Argo didUP (area Studenti e Famiglie), credenziali alunno senza SPID/CIE: 23 tool in sola lettura su compiti, attività, voti, assenze, note, bacheca, orario, colloqui e pagamenti.",
+  "description": "MCP server per il registro elettronico Argo didUP (area Studenti e Famiglie), credenziali alunno senza SPID/CIE: 24 tool in sola lettura su compiti, attività, voti, assenze, note, bacheca, orario, colloqui e pagamenti.",
   "type": "module",
   "bin": {
     "didup-mcp": "src/index.js"

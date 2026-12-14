@@ -2,19 +2,21 @@
 /**
  * Cache locale: TUTTE le sezioni del portale in un file JSON, con un solo login.
  *
- *   node --env-file=.env src/snapshot.js                     -> data/argo.json
- *   node --env-file=.env src/snapshot.js --out ~/hud/argo.json
- *   node --env-file=.env src/snapshot.js --giorni 30 --no-orario
- *   node --env-file=.env src/snapshot.js --quiet             -> nessun output se va bene
+ *   node src/snapshot.js                                    -> data/argo.json
+ *   node src/snapshot.js --out ~/hud/argo.json
+ *   node src/snapshot.js --giorni 30 --no-orario
+ *   node src/snapshot.js --quiet                            -> nessun output se va bene
  *
  * Pensato per essere lanciato da un cron o da un pulsante di refresh:
  * scrive in modo atomico (file temporaneo + rename) e prende un lock per non
  * sovrapporsi a un'altra esecuzione. Exit 0 = cache aggiornata, 1 = errore.
  */
-import { mkdir, open, rename, unlink, writeFile } from "node:fs/promises";
+import { mkdir, rename, unlink, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 
 import { createClient } from "./argo.js";
+import { loadConfig } from "./config.js";
+import { prendiLock, lasciaLock } from "./lock.js";
 import * as norm from "./normalize.js";
 
 const argv = process.argv.slice(2);
@@ -34,41 +36,37 @@ const log = (...args) => {
   if (!quieto) console.error(...args);
 };
 
-/** Un solo processo alla volta sulla stessa cache. */
-async function prendiLock() {
-  await mkdir(dirname(out), { recursive: true });
-  try {
-    const fh = await open(lockPath, "wx");
-    await fh.writeFile(String(process.pid));
-    await fh.close();
-    return true;
-  } catch (e) {
-    if (e.code === "EEXIST") return false;
-    throw e;
-  }
-}
-async function lasciaLock() {
-  await unlink(lockPath).catch(() => {});
-}
-
-const credenziali = {
-  codiceScuola: process.env.CODICE_SCUOLA?.trim(),
-  username: process.env.USERNAME?.trim(),
-  password: process.env.PASSWORD,
-};
-if (!credenziali.codiceScuola || !credenziali.username || !credenziali.password) {
-  log("Servono CODICE_SCUOLA, USERNAME e PASSWORD dell'alunno (vedi .env.example).");
+// Credenziali SEMPRE dal file .env del progetto (vedi src/config.js).
+let credenziali;
+try {
+  credenziali = loadConfig().credentials;
+} catch (e) {
+  console.error(e.message);
   process.exit(1);
 }
 
-if (!(await prendiLock())) {
+await mkdir(dirname(out), { recursive: true });
+const lock = await prendiLock(lockPath);
+if (!lock.preso) {
   // un'altra esecuzione è in corso: la cache attuale è valida, non aspettiamo
-  log(`Cache già in aggiornamento (lock ${lockPath}).`);
+  log(`Cache già in aggiornamento (lock ${lockPath}, PID ${lock.pid ?? "?"}).`);
   if (quieto) console.log(out);
   process.exit(0);
 }
+if (lock.orfano) {
+  // stderr anche con --quiet: un lock orfano vuol dire che un'esecuzione è morta male
+  console.error(`Lock orfano rimosso (PID ${lock.orfano.pid ?? "?"}, ${lock.orfano.motivo}).`);
+}
+// Ctrl-C o kill: il lock va rilasciato anche se l'esecuzione viene interrotta
+for (const [segnale, codice] of [["SIGINT", 130], ["SIGTERM", 143], ["SIGHUP", 129]]) {
+  process.once(segnale, async () => {
+    await lasciaLock(lockPath);
+    process.exit(codice);
+  });
+}
 
 const t0 = performance.now();
+const tmp = `${out}.${process.pid}.tmp`;
 let cache;
 try {
   const argo = createClient(credenziali);
@@ -155,16 +153,16 @@ try {
   };
 
   // scrittura atomica: chi legge non vede mai un file a metà
-  const tmp = `${out}.${process.pid}.tmp`;
   await writeFile(tmp, JSON.stringify(cache, null, 1), { mode: 0o600 });
   await rename(tmp, out);
 } catch (e) {
   log(`Errore: ${e.message}`);
-  await lasciaLock();
+  await unlink(tmp).catch(() => {});
+  await lasciaLock(lockPath);
   process.exit(1);
 }
 
-await lasciaLock();
+await lasciaLock(lockPath);
 
 if (quieto) {
   console.log(out);

@@ -21,6 +21,16 @@ export function oggi() {
   return new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Rome" }).format(new Date());
 }
 
+/**
+ * Primo settembre dell'anno scolastico che contiene `isoDate` (default oggi):
+ * da settembre a dicembre e' l'anno in corso, da gennaio ad agosto il precedente.
+ * 2026-12-14 -> 2026-09-01, 2027-03-10 -> 2026-09-01, 2027-09-01 -> 2027-09-01.
+ */
+export function inizioAnnoScolastico(isoDate = oggi()) {
+  const [anno, mese] = String(isoDate).split("-").map(Number);
+  return `${mese >= 9 ? anno : anno - 1}-09-01`;
+}
+
 /** Data ISO spostata di `giorni`. */
 export function sposta(isoDate, giorni) {
   const d = new Date(`${isoDate}T12:00:00Z`);
@@ -537,9 +547,12 @@ export function comunicazioniMim(json) {
   return { totale: voci.length, comunicazioni: voci };
 }
 
-/** Bacheca dell'alunno (POST /famiglia/storicobachecaalunno): stesso formato delle circolari. */
-export function bachecaAlunno(json) {
-  return bacheca(json?.data?.bachecaAlunno ?? []);
+/**
+ * Bacheca dell'alunno (POST /famiglia/storicobachecaalunno): stesso formato e stessi
+ * filtri delle circolari (cerca, mese, limit, viste).
+ */
+export function bachecaAlunno(json, filtri = {}) {
+  return bacheca(json?.data?.bachecaAlunno ?? [], filtri);
 }
 
 /** File condivisi dalla scuola (dati.fileCondivisi della dashboard). */

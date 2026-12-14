@@ -10,35 +10,22 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 
 import { createClient, ArgoError } from "./argo.js";
+import { loadConfig } from "./config.js";
 import * as norm from "./normalize.js";
+import { run, risorsaPdf } from "./risposte.js";
 
-const env = {
-  codiceScuola: process.env.CODICE_SCUOLA?.trim(),
-  username: process.env.USERNAME?.trim(),
-  password: process.env.PASSWORD,
-};
-if (!env.codiceScuola || !env.username || !env.password) {
-  console.error(
-    "didup-mcp: mancano CODICE_SCUOLA, USERNAME e PASSWORD dell'alunno.\n" +
-      "Configurali nell'ambiente o nel blocco env del client MCP.\n" +
-      "Servono credenziali studente (senza SPID/CIE): quelle con identita' digitale non sono automatizzabili.",
-  );
+// Credenziali SEMPRE dal file .env del progetto, mai dalle variabili d'ambiente:
+// vedi src/config.js per il motivo (USERNAME di sistema su Windows).
+let config;
+try {
+  config = loadConfig();
+} catch (e) {
+  console.error(`didup-mcp: ${e.message}`);
   process.exit(1);
 }
 
-const argo = createClient(env);
+const argo = createClient(config.credentials);
 const server = new McpServer({ name: "didup-mcp", version: "1.0.0" });
-
-/** Risposta JSON leggibile; trasforma gli errori del portale in messaggi utili. */
-const reply = (data) => ({ content: [{ type: "text", text: JSON.stringify(data, null, 1) }] });
-async function run(fn) {
-  try {
-    return reply(await fn());
-  } catch (e) {
-    const message = e instanceof ArgoError ? e.message : (e?.message ?? String(e));
-    return { isError: true, content: [{ type: "text", text: `Errore: ${message}` }] };
-  }
-}
 
 const dataOpt = z.string().describe("Data in formato YYYY-MM-DD oppure GG/MM/AAAA");
 
@@ -337,19 +324,7 @@ server.registerTool(
       if (buffer.length > 20 * 1024 * 1024) {
         throw new ArgoError(`PDF troppo grande (${(buffer.length / 1048576).toFixed(1)} MB, max 20).`);
       }
-      return {
-        content: [
-          { type: "text", text: `Allegato: ${(buffer.length / 1024).toFixed(0)} KB\nURL firmato: ${url}` },
-          {
-            type: "resource",
-            resource: {
-              uri: `argo://allegato/${args.pk}`,
-              mimeType: "application/pdf",
-              blob: buffer.toString("base64"),
-            },
-          },
-        ],
-      };
+      return risorsaPdf(buffer, { url, pk: args.pk });
     }),
 );
 
@@ -520,18 +495,28 @@ server.registerTool(
   "bacheca_alunno",
   {
     title: "Bacheca dell'alunno",
-    description: "Comunicazioni della bacheca personale dello studente, con allegati. Archivio completo.",
+    description:
+      "Comunicazioni della bacheca personale dello studente, con allegati, lette dall'archivio completo. " +
+      "Dalla più recente; filtri per parole e mese, default 15 voci (totale dice quante ce ne sono).",
     inputSchema: {
-      cerca: z.string().optional().describe("Parole da cercare nell'oggetto"),
+      cerca: z.string().optional().describe("Parole da cercare in oggetto, categoria e autore"),
       mese: z.string().optional().describe("Filtra per mese, formato MM/YYYY"),
-      limit: z.number().int().min(1).max(200).optional(),
+      limit: z.number().int().min(1).max(200).optional().describe("Massimo voci (default 15)"),
     },
   },
   (args) =>
     run(async () => {
       const pkScheda = (await argo.profilo())?.scheda?.pk;
       const json = await argo.call("/famiglia/storicobachecaalunno", { pkScheda });
-      return { ...norm.bachecaAlunno(json), pkScheda };
+      return {
+        ...norm.bachecaAlunno(json, {
+          cerca: args.cerca,
+          mese: args.mese,
+          limit: args.limit ?? 15,
+          viste: false,
+        }),
+        pkScheda,
+      };
     }),
 );
 

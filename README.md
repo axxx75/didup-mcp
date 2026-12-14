@@ -154,7 +154,7 @@ anche `oggi`, `domani`, `ieri` o il nome del giorno (`lunedi`, `venerdi`).
 |---|---|---|
 | `bacheca` | circolari con autore, categoria, scadenza e allegati (`storico=true` per l'archivio) | «c'è qualche circolare sullo sciopero?» |
 | `bacheca_alunno` | comunicazioni della bacheca personale dello studente | «ho comunicazioni mie?» |
-| `allegato` | scarica il PDF di un allegato (link firmato + contenuto) | «leggimi la circolare 188» |
+| `allegato` | scarica il PDF di un allegato: link firmato + PDF come risorsa MCP (`application/pdf`, max 20 MB); `solo_link=true` per avere solo l'URL | «leggimi la circolare 188» |
 | `condivisione` | documenti condivisi dalla scuola con la famiglia | «la scuola ha condiviso dei file?» |
 | `comunicazioni_mim` | comunicazioni del Ministero indirizzate all'alunno | «ci sono comunicazioni del ministero?» |
 
@@ -290,6 +290,7 @@ node test/smoke.js       # end-to-end sui tool reali (serve il .env)
 src/config.js     lettura del file .env (unica fonte delle credenziali)
 src/argo.js       login OIDC/PKCE, sessione, chiamate API, cache
 src/normalize.js  payload del portale -> strutture compatte (funzioni pure)
+src/risposte.js   formato delle risposte MCP (JSON, errori, risorse binarie)
 src/index.js      i 24 tool MCP e il trasporto stdio
 src/snapshot.js   cache offline in un file JSON
 test/             test unitari e smoke test

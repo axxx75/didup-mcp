@@ -12,6 +12,7 @@ import { z } from "zod";
 import { createClient, ArgoError } from "./argo.js";
 import { loadConfig } from "./config.js";
 import * as norm from "./normalize.js";
+import { run, risorsaPdf } from "./risposte.js";
 
 // Credenziali SEMPRE dal file .env del progetto, mai dalle variabili d'ambiente:
 // vedi src/config.js per il motivo (USERNAME di sistema su Windows).
@@ -25,17 +26,6 @@ try {
 
 const argo = createClient(config.credentials);
 const server = new McpServer({ name: "didup-mcp", version: "1.0.0" });
-
-/** Risposta JSON leggibile; trasforma gli errori del portale in messaggi utili. */
-const reply = (data) => ({ content: [{ type: "text", text: JSON.stringify(data, null, 1) }] });
-async function run(fn) {
-  try {
-    return reply(await fn());
-  } catch (e) {
-    const message = e instanceof ArgoError ? e.message : (e?.message ?? String(e));
-    return { isError: true, content: [{ type: "text", text: `Errore: ${message}` }] };
-  }
-}
 
 const dataOpt = z.string().describe("Data in formato YYYY-MM-DD oppure GG/MM/AAAA");
 
@@ -334,19 +324,7 @@ server.registerTool(
       if (buffer.length > 20 * 1024 * 1024) {
         throw new ArgoError(`PDF troppo grande (${(buffer.length / 1048576).toFixed(1)} MB, max 20).`);
       }
-      return {
-        content: [
-          { type: "text", text: `Allegato: ${(buffer.length / 1024).toFixed(0)} KB\nURL firmato: ${url}` },
-          {
-            type: "resource",
-            resource: {
-              uri: `argo://allegato/${args.pk}`,
-              mimeType: "application/pdf",
-              blob: buffer.toString("base64"),
-            },
-          },
-        ],
-      };
+      return risorsaPdf(buffer, { url, pk: args.pk });
     }),
 );
 

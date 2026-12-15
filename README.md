@@ -326,8 +326,89 @@ un `registerTool` in `index.js`, una riga nella tabella degli endpoint qui sopra
   controllarla, senza riscaricare l'app né toccare il codice.
 - `novita` riporta i flag del portale così come sono: `isModificato` risulta true anche senza
   novità reali, il segnale affidabile è `novitaDaVedere` (`mostraPallino`).
-- I dati letti sono dati personali (di un minore, se l'account è di uno studente): restano
-  sulla macchina dove gira il server, ma finiscono nel contesto del modello AI che li chiede.
+- I dati letti sono dati personali, spesso di un minore: vedi [Disclaimer e privacy](#disclaimer-e-privacy-gdpr).
+
+## Disclaimer e privacy (GDPR)
+
+> **In breve:** progetto personale, non ufficiale, senza garanzie. Chi lo installa è l'unico
+> responsabile di come usa le credenziali e i dati che legge. Queste note non sono una
+> consulenza legale.
+
+### Software non ufficiale e senza garanzie
+
+- didup-mcp **non è affiliato, approvato o sponsorizzato da Argo Software S.r.l.** né da
+  alcuna scuola. Usa interfacce del portale che non sono documentate come API pubbliche.
+- È fornito **"così com'è"**, senza garanzie (vedi [LICENSE](LICENSE)). I dati possono essere
+  incompleti, in ritardo o interpretati male (medie, giustificazioni, scadenze): **fa fede
+  sempre il registro ufficiale**. Non prendere decisioni importanti solo sulla base di
+  quello che risponde un assistente AI.
+- L'accesso automatizzato può essere in contrasto con i termini d'uso del portale. Usalo
+  **solo sull'account della tua famiglia**, con credenziali che hai il diritto di usare, e a
+  tuo rischio. L'autore non risponde di blocchi dell'account, di danni o di usi impropri.
+
+### Che dati tratta
+
+Il server legge dati personali che riguardano soprattutto **uno studente, spesso minorenne**:
+voti e giudizi, assenze, note disciplinari, anagrafica (con `profilo dettagli=true`: codice
+fiscale, data di nascita, residenza, contatti), pagamenti.
+
+Riguardano anche **altre persone**: nomi, email e commenti dei docenti, nomi di **altri
+studenti** (per esempio nei promemoria delle interrogazioni), contenuto delle circolari.
+
+Alcune informazioni possono rientrare tra le **categorie particolari** (art. 9 GDPR), per
+esempio motivi di salute delle assenze, sostegno, PDP o BES. Trattale con particolare
+cautela.
+
+### Dove passano i dati
+
+| Passaggio | Chi lo vede |
+|---|---|
+| Portale Argo → server | solo la tua macchina: il server parla solo con i domini `portaleargo.it` |
+| Server → client MCP → **modello AI** | il fornitore del modello (Anthropic, OpenAI, …), secondo i **suoi** termini |
+| Snapshot (`data/argo.json`), log, cronologia delle chat, backup | chiunque abbia accesso a quei file o a quelle copie |
+
+L'autore di didup-mcp **non riceve nessun dato**: non c'è telemetria né un server centrale.
+
+### Uso personale e familiare
+
+Se un genitore lo usa per seguire il proprio figlio, si tratta in genere di un trattamento
+«a carattere esclusivamente personale o domestico», escluso dal GDPR (art. 2, par. 2,
+lett. c). L'esenzione **non vale per i fornitori dei servizi** che usi (il modello AI, il
+cloud di backup), che restano soggetti al GDPR. Per restare in quel perimetro:
+
+- **Usa un fornitore AI con condizioni adeguate**: controlla conservazione dei dati,
+  esclusione dall'addestramento e trasferimenti fuori dall'UE. Preferisci piani business o
+  API, che di norma non usano i dati per l'addestramento, oppure un modello locale.
+- **Minimizza**: chiedi solo quello che ti serve, evita `profilo dettagli=true` e gli
+  allegati se non sono necessari, non incollare in chat dati di altri studenti.
+- **Proteggi i file**: `.env` e snapshot con permessi `600`, disco cifrato, niente commit.
+  `data/` è nel `.gitignore`, ma verifica anche backup automatici, sincronizzazioni cloud e
+  repository di dotfile che potrebbero copiare snapshot o cronologie delle chat.
+- **Conserva il meno possibile**: cancella periodicamente snapshot, PDF generati e
+  cronologie delle conversazioni che contengono dati scolastici.
+- **Coinvolgi lo studente**: se è abbastanza grande, spiegagli cosa fa lo strumento. Le sue
+  credenziali restano sue: non condividerle con altri.
+- **Non ridiffondere**: voti, note e commenti dei docenti non vanno pubblicati né condivisi
+  fuori dalla famiglia.
+
+### Usi che escono dall'ambito domestico
+
+Se lo usi per **più famiglie**, come servizio, in una scuola, un doposcuola o
+un'associazione, **non sei più nell'esenzione domestica** e diventi titolare (o
+responsabile) del trattamento. Servono almeno:
+
+- una base giuridica e un'informativa (artt. 6, 13 e 14);
+- tutele specifiche per i minori;
+- un accordo di nomina con il fornitore AI (art. 28);
+- una valutazione d'impatto (DPIA, art. 35), probabile dato che i dati riguardano minori;
+- misure di sicurezza (art. 32) e un registro dei trattamenti.
+
+In questi casi rivolgiti a un DPO o a un legale prima di iniziare.
+
+### Segnalazioni
+
+Se trovi un problema di sicurezza o dati personali finiti per errore nel repository, apri
+una issue **senza riportare i dati** oppure contatta l'autore in privato: verranno rimossi.
 
 ## Licenza e marchi
 
